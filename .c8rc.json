@@ -1,0 +1,13 @@
+{
+  "all": true,
+  "include": [
+    "server/**/*.ts",
+    "shared/**/*.ts",
+    "web/**/*.ts",
+    "web/**/*.tsx"
+  ],
+  "exclude": ["**/*.d.ts"],
+  "extension": [".ts", ".tsx"],
+  "reporter": ["lcov", "text-summary", "json-summary"],
+  "reports-dir": "coverage"
+}

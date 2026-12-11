@@ -231,6 +231,20 @@ For an already-running disposable database, set `DATABASE_GRAPH_TEST_URL` and ru
 
 For local development, run `npm run dev:server` and `npm run dev` in separate terminals. Vite forwards `/api` to port 8080.
 
+### Test coverage and SonarCloud
+
+`npm run test:coverage` runs the existing Node test suite through c8 and writes `coverage/lcov.info`, an HTML report at `coverage/lcov-report/index.html`, and `coverage/coverage-summary.json`. `npm run check` includes this coverage run. All server, shared and web TypeScript/TSX source files are included, even when no test imports them; declaration files are excluded. These are unit/API-injection test results. The separate adapter integration and production Docker/browser checks still run in CI, but their execution is not included in this LCOV report.
+
+The Verify workflow uploads the coverage report as `database-graph-coverage`. After verification succeeds, a separate SonarCloud job downloads that same report and imports it using `sonar.javascript.lcov.reportPaths` in [sonar-project.properties](sonar-project.properties). It scans main-branch pushes, ordinary same-repository pull requests and manual runs on main. Fork and Dependabot pull requests still run verification and publish coverage artifacts, but skip authenticated Sonar analysis because GitHub does not grant them the required OIDC permission. Release verification calls skip Sonar analysis.
+
+To activate coverage reporting for the existing SonarCloud project:
+
+1. In the SonarCloud organization settings, enable **Secretless analysis for GitHub Actions** for the GitHub integration. The repository must remain bound to `SignalSafeSoftware_data-graph`.
+2. In the project's **Administration → Analysis Method**, turn off **Automatic Analysis** after the CI workflow is ready. Automatic analysis does not import coverage reports and cannot run alongside CI analysis.
+3. Run the Verify workflow or push the CI configuration. Confirm the **SonarCloud analysis** job succeeds and imports `coverage/lcov.info` before checking the project's Coverage metric.
+
+The pinned official SonarSource authentication action exchanges GitHub's job identity for a short-lived token scoped to the bound project. Only the scanner step receives it; no persistent `SONAR_TOKEN` secret is required. Existing quality-gate conditions remain unchanged. See [SonarCloud's JavaScript/TypeScript coverage setup](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/test-coverage/javascript-typescript-test-coverage) and [official secretless authentication action](https://github.com/SonarSource/sonarqube-auth-action).
+
 ## Architecture and graph reuse
 
 - `shared/contracts.ts`: strict Zod contracts used at both HTTP boundaries.
