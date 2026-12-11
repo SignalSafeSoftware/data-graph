@@ -1,0 +1,1281 @@
+:root {
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+button:focus-visible,
+[role="treeitem"]:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+.loading-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+}
+.database-editor {
+  padding: 0 0.75rem;
+  min-height: 100dvh;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  --editor-column-gap: 0.75rem;
+}
+.database-editor > .content-editor-toolbar {
+  padding: 0.5rem 0;
+  gap: 0.5rem;
+}
+.content-editor-shell .database-columns {
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr) minmax(
+      260px,
+      310px
+    );
+  gap: 0.75rem;
+  align-items: stretch;
+}
+.content-editor-shell .database-columns[data-left-collapsed="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 310px);
+}
+.content-editor-shell .database-columns[data-right-collapsed="true"] {
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+}
+.content-editor-shell
+  .database-columns[data-left-collapsed="true"][data-right-collapsed="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.database-columns > .database-center {
+  display: flex;
+  flex-direction: column;
+  min-height: 18rem;
+  overflow: hidden;
+}
+.database-center > .editor-workspace-tabs {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.database-center > .editor-tab-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.database-center > .database-canvas-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.database-outline > .editor-panel {
+  flex: 1 !important;
+}
+.database-search {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.content-editor-shell .database-tree {
+  max-block-size: none;
+  overflow: visible;
+  font-size: 0.8rem;
+}
+.content-editor-shell .database-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+  padding-block: 0.2rem;
+  padding-inline-end: 0.5rem;
+  min-width: 0;
+}
+.database-tree-row:not(.selected):hover {
+  background: var(--bs-tertiary-bg);
+}
+.database-tree-row > .bi {
+  color: var(--bs-secondary-color);
+  flex-shrink: 0;
+  font-size: 0.85rem;
+}
+.tree-disclosure {
+  width: 20px;
+  min-width: 20px;
+  height: 24px;
+  padding: 2px !important;
+  display: inline-grid;
+  place-items: center;
+}
+.tree-label {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.database-tree-row small {
+  max-width: 80px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--bs-secondary-color);
+  font-size: 0.65rem;
+}
+.database-tree-row[aria-level="1"] {
+  font-weight: 700;
+}
+.database-tree-row[aria-level="2"] {
+  font-weight: 600;
+}
+
+.property-field {
+  font-size: 0.8rem;
+}
+.property-field > span {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.property-field > input {
+  min-width: 0;
+}
+.relationship-list {
+  padding: var(--editor-panel-padding);
+}
+.relationship-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--bs-border-color);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.relationship-item:first-child {
+  padding-top: 0;
+}
+.relationship-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.relationship-item code {
+  font-size: 0.7rem;
+  white-space: normal;
+  color: var(--bs-secondary-color);
+}
+.relationship-item small {
+  font-size: 0.65rem;
+  color: var(--bs-secondary-color);
+}
+.database-canvas {
+  flex: 1;
+  min-height: 250px;
+  position: relative;
+  background: var(--bs-secondary-bg);
+}
+.database-canvas > .react-flow {
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.database-canvas .react-flow__controls {
+  box-shadow: var(--bs-box-shadow-sm);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
+}
+.database-canvas .react-flow__controls-button {
+  padding: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-bottom: 1px solid var(--bs-border-color);
+  border-radius: 0;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+.database-canvas .react-flow__controls-button svg {
+  width: 12px;
+  height: 12px;
+}
+.database-canvas .react-flow__minimap {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  box-shadow: var(--bs-box-shadow-sm);
+}
+.database-canvas .react-flow__minimap-svg {
+  background: var(--bs-body-bg);
+}
+.table-card {
+  width: 340px;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  box-shadow: var(--bs-box-shadow-sm);
+}
+.table-card.is-selected {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 2px var(--bs-primary-bg-subtle);
+}
+.content-editor-shell .table-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  background: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
+}
+.table-heading strong {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.schema-icon {
+  color: var(--bs-secondary-color);
+  flex: none;
+}
+.table-card .schema-icon {
+  width: 16px;
+  font-size: 13px;
+  line-height: 1;
+}
+.content-editor-shell .column-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 5px;
+  padding: 0 10px;
+  height: 29px;
+  position: relative;
+  border: 0;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+  border-radius: 0;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  text-align: start;
+}
+.column-row:not(.selected):hover {
+  background: var(--bs-tertiary-bg);
+}
+.column-row code {
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: 1;
+  color: inherit;
+}
+.column-type {
+  font-size: 8px;
+  color: var(--bs-secondary-color);
+  max-width: 130px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.table-card .react-flow__handle {
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
+  min-height: 5px;
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-secondary-color);
+}
+.table-card footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  color: var(--bs-secondary-color);
+  padding: 6px 12px;
+  text-transform: uppercase;
+}
+.settings-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 0.75rem;
+  padding: 0.75rem;
+  align-items: start;
+}
+.settings-view .editor-panel-fields {
+  font-size: 0.8rem;
+}
+.source-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 20rem;
+  padding: 0.75rem;
+  gap: 0.5rem;
+}
+.source-view header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+.source-code {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  flex: 1;
+  resize: none;
+  min-height: 15rem;
+}
+.view-placeholder {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--bs-secondary-color);
+}
+.view-placeholder > .bi {
+  font-size: 2rem;
+}
+.view-placeholder h3 {
+  font-size: 1rem;
+  margin: 0.75rem 0;
+}
+.view-placeholder p {
+  font-size: 0.8rem;
+}
+.database-canvas > .view-placeholder {
+  position: absolute;
+  inset: 25% 10% auto;
+  pointer-events: none;
+}
+.database-editor .editor-page-statusbar {
+  border-top: 1px solid var(--bs-border-color);
+}
+.database-editor .editor-canvas-statusbar {
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+}
+.database-editor .editor-canvas-statusbar > small {
+  font-size: 0.65rem;
+}
+.database-editor .editor-path-label {
+  max-width: 180px;
+}
+.login-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--bs-tertiary-bg);
+}
+.login-story {
+  display: none;
+}
+.login-side {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  box-shadow: var(--bs-box-shadow-sm);
+  padding: 1.75rem;
+}
+.login-form .connection-icon {
+  display: none;
+}
+.login-form h2 {
+  font-size: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+.login-form > p {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+  margin-bottom: 1.5rem;
+}
+.login-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.login-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.login-form input,
+.login-form select {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  padding: 0.5rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  font-size: 0.875rem;
+  width: 100%;
+}
+.form-row {
+  display: flex;
+  gap: 0.75rem;
+}
+.form-row .host-field {
+  flex: 1;
+}
+.form-row > label:not(.host-field) {
+  width: 80px;
+}
+.connect-button {
+  width: 100%;
+  border: 1px solid var(--bs-primary);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-primary);
+  color: var(--bs-white);
+  padding: 0.6rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.connect-button > span {
+  float: right;
+}
+.login-note {
+  margin: 1rem 0 0;
+  font-size: 0.75rem !important;
+  color: var(--bs-secondary-color);
+}
+.error-box {
+  color: var(--bs-danger-text-emphasis);
+  background: var(--bs-danger-bg-subtle);
+  border: 1px solid var(--bs-danger-border-subtle);
+  padding: 0.75rem;
+  border-radius: var(--bs-border-radius);
+  font-size: 0.8rem;
+}
+@media (max-width: 1000px) {
+  .content-editor-shell .database-columns {
+    grid-template-columns: minmax(180px, 210px) minmax(0, 1fr) minmax(
+        220px,
+        250px
+      );
+  }
+  .database-editor .content-editor-actions {
+    gap: 0.25rem;
+  }
+  .database-editor .content-editor-actions > .btn {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.4rem;
+  }
+}
+@media (max-width: 767px) {
+  .database-editor {
+    padding: 0 0.5rem;
+  }
+  .content-editor-shell .database-columns,
+  .content-editor-shell .database-columns[data-left-collapsed="true"],
+  .content-editor-shell .database-columns[data-right-collapsed="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .database-columns > .database-center {
+    min-height: 60vh;
+    grid-row: 2;
+  }
+  .database-outline .editor-panel-content {
+    max-height: 250px;
+  }
+  .database-columns > .content-editor-inspector {
+    grid-row: 3;
+    max-height: 60vh;
+    overflow: auto !important;
+  }
+  .database-editor > .content-editor-toolbar {
+    position: relative;
+  }
+  .database-editor .content-editor-actions {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+  .database-editor .content-editor-title {
+    width: 100%;
+  }
+  .database-canvas {
+    min-height: 55vh;
+  }
+  .database-editor .editor-page-statusbar {
+    position: static;
+  }
+  .database-editor .editor-page-status-spacer {
+    display: none;
+  }
+  .database-editor .editor-viewport {
+    margin-left: 0;
+  }
+  .login-side {
+    padding: 1.25rem;
+  }
+}
+/* Database identifiers retain their exact PostgreSQL spelling under button themes. */
+.relationship-item > .btn-link {
+  text-transform: none;
+}
+/* Stack the actual editor columns when enlarged text makes the workspace narrow. */
+@container (max-width:65rem) {
+  .content-editor-shell.database-editor .database-columns {
+    display: flex;
+    flex-direction: column;
+    block-size: auto;
+    min-block-size: 0;
+  }
+  .content-editor-shell.database-editor .database-columns > .database-outline {
+    flex: none;
+    block-size: min(20rem, 50vh);
+    min-block-size: 12rem;
+  }
+  .content-editor-shell.database-editor .database-columns > .database-center {
+    flex: none;
+    min-block-size: 65vh;
+    block-size: 65vh;
+    overflow: hidden;
+  }
+  .content-editor-shell.database-editor
+    .database-columns
+    > .content-editor-inspector {
+    flex: none;
+    max-block-size: none;
+    overflow: visible;
+  }
+  .content-editor-shell.database-editor
+    .database-columns
+    > .content-editor-inspector
+    .editor-panel {
+    flex: none;
+  }
+  .content-editor-shell.database-editor
+    .content-editor-inspector
+    .editor-panel-content {
+    max-block-size: 50vh;
+    overflow-y: auto;
+  }
+  .content-editor-shell.database-editor .editor-page-statusbar {
+    position: static;
+  }
+  .content-editor-shell.database-editor .editor-page-status-spacer {
+    display: none;
+  }
+}
+
+.database-tree-row[data-kind="group"],
+.database-tree-row[data-kind="table"] {
+  font-weight: 600;
+}
+.database-tree-row[data-kind="column"],
+.database-tree-row[data-kind="primaryKey"] {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.7rem;
+}
+.database-editor .content-editor-title {
+  overflow-wrap: anywhere;
+}
+
+.table-card {
+  position: relative;
+}
+
+.canvas-group {
+  position: absolute;
+  border: 2px solid var(--bs-border-color);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.canvas-group-header {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 3px;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  pointer-events: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.canvas-group-header strong {
+  font-size: 12px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-group-header span {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.canvas-group-header .btn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  font-size: 11px;
+  line-height: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.canvas-group.is-hidden {
+  border-style: dashed;
+}
+.group-visibility {
+  flex: none;
+}
+.group-hidden > .tree-label {
+  opacity: 0.65;
+}
+
+/* The scenario editor theme owns label typography, wrapping, padding and alignment. */
+.database-canvas .relationship-label {
+  background: var(--graph-editor-bg);
+}
+
+.database-picker-page {
+  max-width: min(96vw, 1400px);
+}
+.database-picker-columns {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+}
+.database-picker-columns aside {
+  border-right: 1px solid var(--bs-border-color);
+  padding-right: 1.5rem;
+  min-width: 0;
+}
+.database-picker-columns aside label {
+  display: block;
+  margin-bottom: 0.7rem;
+}
+.database-picker-table th:first-child {
+  min-width: 14rem;
+}
+.database-picker-page .login-page {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+.database-picker-page .login-story {
+  display: none;
+}
+.database-picker-page .login-form {
+  width: 100%;
+  max-width: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+@media (max-width: 850px) {
+  .database-picker-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .database-picker-columns aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    padding: 0 0 1rem;
+  }
+}
+
+.database-picker-page .login-side {
+  padding: 0;
+  display: block;
+}
+
+.database-picker-list {
+  max-height: 52vh;
+  overflow: auto;
+}
+.database-picker-list thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bs-body-bg);
+}
+.database-picker-table th button {
+  text-transform: none;
+  font-size: inherit;
+}
+
+.column-key-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  vertical-align: middle;
+}
+
+.database-type-filter {
+  display: block;
+  padding: 0.4rem 0.5rem;
+  margin: 0;
+  flex: none;
+}
+.explorer-tools {
+  padding: 0.75rem;
+  min-inline-size: 0;
+}
+.tool-switch {
+  display: block;
+  max-inline-size: 24rem;
+  margin-block-end: 1rem;
+}
+.tool-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}
+.tool-form > label {
+  min-inline-size: 0;
+  flex: 1 1 12rem;
+}
+.tool-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-block-end: 1px solid var(--bs-border-color);
+}
+.tool-list-row > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tool-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 20rem;
+  overflow: auto;
+}
+.tool-notice {
+  margin: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+}
+.explorer-tools :is(h3, h4, h5) {
+  overflow-wrap: anywhere;
+}
+.explorer-tools button {
+  text-transform: none;
+}
+.content-editor-shell.database-editor .editor-workspace-tabs {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@container (max-width:65rem) {
+  .content-editor-shell.database-editor
+    .database-columns
+    > .content-editor-inspector {
+    block-size: auto;
+    overflow: visible;
+  }
+}
+
+.access-canvas-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.access-canvas-flow {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.access-canvas-context {
+  padding: 0.45rem 0.75rem;
+  background: var(--bs-body-bg);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.access-canvas-context span {
+  display: block;
+  color: var(--bs-secondary-color);
+}
+.access-card {
+  width: 300px;
+  height: 142px;
+  box-sizing: border-box;
+}
+.access-card .table-heading {
+  height: 46px;
+  min-width: 0;
+}
+.access-card .table-heading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.access-card-body {
+  display: grid;
+  padding: 8px 12px;
+  gap: 3px;
+  font-size: 12px;
+}
+.access-card-body span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.access-kind {
+  font-weight: 600;
+}
+.access-card[data-path-state="active"] {
+  border-color: var(--bs-primary);
+}
+.access-dimmed {
+  opacity: 0.75;
+}
+.access-edge-label[data-path-state="active"] {
+  border-color: var(--bs-primary);
+}
+
+/* The standalone host owns its viewport; sidebar selection must not scroll it. */
+@media (min-width: 768px) {
+  .database-editor {
+    block-size: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .database-editor > .content-editor-toolbar,
+  .database-editor > .editor-page-status-spacer {
+    flex: none;
+  }
+  .content-editor-shell .database-columns {
+    flex: 1;
+    block-size: 0;
+    min-block-size: 0;
+  }
+}
+
+.access-canvas-shell[data-overview="true"]
+  :is(.access-edge-label, .relationship-label-connector) {
+  visibility: hidden;
+}
+
+.database-canvas[data-overview="true"]
+  :is(.relationship-label, .relationship-label-connector) {
+  visibility: hidden;
+}
+
+.canvas-group-header .btn[aria-pressed="true"] {
+  color: var(--bs-primary);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.database-center > .editor-workspace-tabs {
+  overflow-x: auto;
+}
+.database-center > .editor-workspace-tabs > .editor-tabs {
+  flex-wrap: nowrap;
+}
+.database-center > .editor-workspace-tabs .nav-link {
+  white-space: nowrap;
+}
+
+.table-tab {
+  padding: 1rem;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.schema-table-view,
+.data-table-view {
+  flex: 1;
+  min-height: 0;
+}
+.schema-table-view > .signalsafe-data-table,
+.data-table-view > .signalsafe-data-table {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.schema-table-view .data-table-grid,
+.data-table-view .data-table-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.schema-table-view .column-key-icons {
+  line-height: 1;
+}
+.tree-table-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+/* Column settings use the shared table and Bootstrap form controls. */
+.column-size-controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.column-size-controls select {
+  width: auto;
+  min-width: 10.5rem;
+}
+.column-width-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.column-width-control input {
+  width: 6rem;
+}
+
+.column-order-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+}
+.column-order-grip:active {
+  cursor: grabbing;
+}
+.column-order-grip:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+tr[data-drag-over] {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+
+.column-settings-table {
+  --dt-static-padding: 0.15rem 0.35rem;
+}
+.column-settings-table :is(.column-order-cell, .column-visibility-cell) {
+  width: 1%;
+  white-space: nowrap;
+}
+.column-settings-table .column-order-cell {
+  padding-inline: 2px;
+}
+.column-settings-table .column-order-cell > button.column-order-grip {
+  min-width: 0;
+  width: max-content;
+  min-height: 1.6rem;
+  padding: 0;
+  cursor: grab;
+}
+.column-settings-table .column-size-controls {
+  gap: 0.25rem;
+}
+.column-settings-table .column-width-control {
+  flex-shrink: 0;
+  margin: 0;
+}
+.column-settings-table .column-width-control input {
+  width: 4.5rem;
+}
+.column-settings-table :is(.form-control, .form-select) {
+  min-height: 1.6rem;
+  height: 1.6rem;
+  padding-block: 0.1rem;
+  font-size: inherit;
+}
+.column-settings-table input[type="checkbox"] {
+  width: 1em;
+  height: 1em;
+  min-width: 1em;
+  min-height: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+.column-settings-table .column-name-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+.column-settings-table .column-size-controls select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.column-settings-table input[aria-label^="Alias"] {
+  min-width: 7rem;
+}
+
+.settings-view .group-settings {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.group-settings .form-control {
+  width: 100%;
+  min-width: 0;
+}
+
+.database-center > .database-sql-panel {
+  overflow: hidden;
+}
+.sql-workspace {
+  padding: 1rem;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+}
+.sql-workspace > .signalsafe-data-table {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sql-workspace .data-table-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.sql-workspace .data-table-toolbar,
+.sql-workspace .data-table-pagination {
+  flex: none;
+}
+.sql-editor-content {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 32%;
+  min-height: 0;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+.sql-editor-content textarea {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 3rem;
+  overflow: auto;
+  resize: none;
+}
+.sql-result-status {
+  padding: 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.375rem;
+}
+
+.group-settings .signalsafe-data-table :is(.form-control, .form-select),
+.signalsafe-data-table .column-settings-table :is(.form-control, .form-select) {
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+  padding-block: 0.125rem;
+}
+.group-settings .signalsafe-data-table :is(.form-control, .form-select):focus,
+.signalsafe-data-table
+  .column-settings-table
+  :is(.form-control, .form-select):focus {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.database-picker-page {
+  max-width: none;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+.database-picker-header {
+  padding: 1rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.database-picker-body {
+  padding: 1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.database-selection .database-name-link {
+  color: var(--bs-link-color);
+  text-decoration: underline;
+}
+.database-selection .database-name-link[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.column-settings-table .column-name-text {
+  display: inline-block;
+}
+
+.column-settings-table .column-visibility-cell {
+  padding-inline: 0.125em;
+}
+
+.schema-table-view [col-id="keys"] {
+  padding-inline: 0.125em;
+}
+.data-cell-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.data-cell-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signalsafe-data-table .data-cell-preview-button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0 0.125rem;
+  line-height: 1;
+  min-width: 1.35em;
+  width: 1.35em;
+  min-height: 0;
+  height: 1.35em;
+  box-shadow: none;
+}
+.data-value-preview .modal-dialog {
+  max-width: min(52rem, 90vw);
+}
+.data-value-preview pre {
+  max-height: 65dvh;
+  overflow: auto;
+  margin: 0;
+  white-space: pre;
+}
+
+.signalsafe-data-table
+  .ag-cell
+  .data-cell-preview
+  .data-cell-preview-button:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.signalsafe-data-table
+  .data-cell-preview
+  .data-cell-preview-button:focus-visible {
+  color: var(--bs-primary);
+}
+
+.database-center > .database-table-panel {
+  overflow: hidden;
+}
+.table-tab {
+  overflow: hidden;
+}
+.data-table-view .data-table-toolbar,
+.data-table-view .data-table-pagination,
+.schema-table-view .data-table-toolbar,
+.schema-table-view .data-table-pagination {
+  flex: none;
+}
+.column-settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.inspector-items-panel .accordion {
+  --bs-accordion-btn-padding-y: 0.375rem;
+  --bs-accordion-btn-padding-x: 0.625rem;
+  --bs-accordion-body-padding-y: 0.5rem;
+  --bs-accordion-body-padding-x: 0.625rem;
+}
+.content-editor-shell
+  .inspector-items-panel
+  .accordion-body.editor-panel-fields {
+  padding: 0.5rem 0.625rem;
+}
+
+@container (min-width:65.001rem) {
+  .content-editor-shell.database-editor
+    .database-columns
+    > .database-editor-inspector {
+    block-size: 100%;
+    max-block-size: none;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  .content-editor-shell.database-editor
+    .database-columns
+    > .database-editor-inspector
+    > .inspector-items-panel[open] {
+    flex: 1;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+  .content-editor-shell.database-editor
+    .database-columns
+    > .database-editor-inspector
+    > .inspector-items-panel
+    > .editor-panel-content {
+    flex: 1;
+    min-block-size: 0;
+    max-block-size: none;
+  }
+}
+
+.focused-diagram-dialog .modal-content {
+  height: min(90dvh, 60rem);
+}
+.focused-diagram-dialog .modal-body {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+.focused-diagram-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+.focused-diagram-view > .signalsafe-data-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.focused-diagram-view .data-table-grid {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.focused-diagram-view .data-table-toolbar,
+.focused-diagram-view .data-table-pagination {
+  flex: none;
+}
+.saved-focused-diagrams {
+  flex: none;
+  max-height: 10rem;
+  overflow: auto;
+}
