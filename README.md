@@ -4,7 +4,7 @@ A standalone, read-only PostgreSQL and MySQL/MariaDB schema explorer. Open a URL
 
 ## Run with Docker
 
-The container release target is **`ghcr.io/signalsafesoftware/data-graph`**, with support for Linux AMD64 and ARM64. The first release must be published before the pull commands below will work. No source checkout or local build is required to run a published image.
+The published image is **`ghcr.io/signalsafesoftware/data-graph`**, with support for Linux AMD64 and ARM64. No source checkout or local build is required when adding it to an existing database stack.
 
 ### Add to an existing Compose file
 
@@ -32,11 +32,51 @@ docker compose pull data-graph
 docker compose up -d data-graph
 ```
 
-Open **http://localhost:8081**. Choose an adapter and enter the server, port, optional database, username, password, and TLS mode. No database password goes in Compose. See [compose.example.yaml](compose.example.yaml).
+Open **http://localhost:8081**. Choose an adapter and enter the server, port, optional database, username, password, and TLS mode. Data Graph takes database credentials through its login page; the app service does not need a database password in Compose.
 
 Compose services share the project's default network automatically. If your database uses a custom network, attach `data-graph` to that same network. The image has no dependency on a DeliveryPlus network. Inside a container, `localhost` refers to that container: use the database service's DNS name and internal port (usually 5432 for PostgreSQL or 3306 for MySQL/MariaDB), not a host-mapped port. Merely adding this service does not start, migrate, or modify a database.
 
-For a database running on the Docker host, this repository's [compose.yaml](compose.yaml) defaults the server field to `host.docker.internal` and includes the host-gateway mapping:
+### Try the sample databases
+
+The complete [compose.example.yaml](compose.example.yaml) starts Data Graph and a populated sample database for each supported engine. Run it from a checkout of this repository so the SQL fixtures and certificate setup under [examples/databases](examples/databases/README.md) are available:
+
+```sh
+docker compose --project-name data-graph-demo -f compose.example.yaml up -d --wait
+```
+
+Open **http://localhost:8081** and use one of these demo logins:
+
+| Engine     | Adapter         | Server     | Port   | Database | Username   | Password   | Connection security             |
+| ---------- | --------------- | ---------- | ------ | -------- | ---------- | ---------- | ------------------------------- |
+| PostgreSQL | PostgreSQL      | `postgres` | `5432` | `pagila` | `postgres` | `postgres` | Local network · TLS off         |
+| MySQL      | MySQL / MariaDB | `mysql`    | `3306` | `sakila` | `root`     | `root`     | TLS · verify server certificate |
+| MariaDB    | MySQL / MariaDB | `mariadb`  | `3306` | `sakila` | `root`     | `root`     | Local network · TLS off         |
+
+[Pagila](https://github.com/devrimgunduz/pagila) and [Sakila](https://dev.mysql.com/doc/sakila/en/) contain a DVD-rental schema with populated tables, views, indexes and foreign keys. The bundled, pinned SQL fixtures initialize automatically the first time each data volume is created. Health checks wait for the sample data to finish loading before starting the editor.
+
+MySQL keeps its current password authentication and uses a generated local certificate. Data Graph mounts only the public CA certificate and verifies the server name; the private keys stay with the MySQL services. Choose the MySQL TLS setting shown above. The database services have no published host ports, and the editor binds to loopback. These recognizable credentials are public demo defaults for this sample stack.
+
+To use another editor port:
+
+```sh
+DATA_GRAPH_EXAMPLE_PORT=8082 docker compose --project-name data-graph-demo -f compose.example.yaml up -d --wait
+```
+
+Database contents and the demo certificates persist in this example project's named volumes. To stop the sample:
+
+```sh
+docker compose --project-name data-graph-demo -f compose.example.yaml down
+```
+
+To discard this sample's databases and reload the original fixtures on the next start, remove its volumes:
+
+```sh
+docker compose --project-name data-graph-demo -f compose.example.yaml down --volumes
+```
+
+### Connect to a database on the host
+
+For a database running on the Docker host, the app-only [compose.yaml](compose.yaml) defaults the server field to `host.docker.internal` and includes the host-gateway mapping:
 
 ```sh
 docker compose pull

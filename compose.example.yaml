@@ -1,11 +1,24 @@
-# Add this service to your application's Compose file after the first image release.
+# Complete local demo. Start from this checkout with:
+# docker compose -f compose.example.yaml up -d --wait
+# The database credentials below are public demo credentials.
+name: data-graph-demo
 services:
   data-graph:
     image: ghcr.io/signalsafesoftware/data-graph:0.1.0
     ports:
-      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:${DATA_GRAPH_EXAMPLE_PORT:-8081}:8080"
     environment:
-      DATABASE_GRAPH_DEFAULT_SERVER: database # Your database service name
+      DATABASE_GRAPH_DEFAULT_SERVER: postgres
+      NODE_EXTRA_CA_CERTS: /etc/data-graph/mysql-ca/ca.pem
+    volumes:
+      - mysql-ca:/etc/data-graph/mysql-ca:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      mariadb:
+        condition: service_healthy
     init: true
     read_only: true
     cap_drop: [ALL]
@@ -13,3 +26,145 @@ services:
     mem_limit: 384m
     pids_limit: 80
     restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pagila
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - type: bind
+        source: ./examples/databases/postgres/10-pagila-schema.sql.gz
+        target: /docker-entrypoint-initdb.d/10-pagila-schema.sql.gz
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./examples/databases/postgres/20-pagila-data.sql.gz
+        target: /docker-entrypoint-initdb.d/20-pagila-data.sql.gz
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${POSTGRES_PASSWORD}"
+          psql --host=127.0.0.1 --username="$${POSTGRES_USER}"
+          --dbname="$${POSTGRES_DB}" --no-psqlrc --tuples-only --no-align
+          --command='SELECT count(*) FROM public.film' | grep -qx 1000
+      interval: 5s
+      timeout: 5s
+      start_period: 45s
+      retries: 30
+    mem_limit: 256m
+    restart: unless-stopped
+
+  mysql-tls:
+    image: mysql:8.4
+    entrypoint: [/bin/bash, /create-mysql-tls.sh]
+    volumes:
+      - mysql-tls:/mysql-tls
+      - mysql-ca:/mysql-ca
+      - type: bind
+        source: ./examples/databases/mysql-tls.sh
+        target: /create-mysql-tls.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 32
+    restart: "no"
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: sakila
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_HOST: "%"
+    command:
+      - --ssl-ca=/etc/mysql/demo-tls/ca.pem
+      - --ssl-cert=/etc/mysql/demo-tls/server-cert.pem
+      - --ssl-key=/etc/mysql/demo-tls/server-key.pem
+      - --require-secure-transport=ON
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - mysql-tls:/etc/mysql/demo-tls:ro
+      - type: bind
+        source: ./examples/databases/sakila/10-sakila-schema.sql.gz
+        target: /docker-entrypoint-initdb.d/10-sakila-schema.sql.gz
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./examples/databases/sakila/20-sakila-data.sql.gz
+        target: /docker-entrypoint-initdb.d/20-sakila-data.sql.gz
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      mysql-tls:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}"
+          mysql --host=mysql --user=root --protocol=TCP
+          --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/mysql/demo-tls/ca.pem
+          --batch --skip-column-names
+          --execute='SELECT count(*) FROM sakila.film' | grep -qx 1000
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: sakila
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_ROOT_HOST: "%"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - type: bind
+        source: ./examples/databases/sakila/10-sakila-schema.sql.gz
+        target: /docker-entrypoint-initdb.d/10-sakila-schema.sql.gz
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./examples/databases/sakila/20-sakila-data.sql.gz
+        target: /docker-entrypoint-initdb.d/20-sakila-data.sql.gz
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MARIADB_ROOT_PASSWORD}"
+          mariadb --host=127.0.0.1 --user=root --protocol=TCP
+          --batch --skip-column-names
+          --execute='SELECT count(*) FROM sakila.film' | grep -qx 1000
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  mysql-data:
+  mariadb-data:
+  mysql-tls:
+  mysql-ca:
