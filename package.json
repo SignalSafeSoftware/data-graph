@@ -23,7 +23,8 @@
     "format:check": "prettier --check .",
     "test:docker": "node scripts/docker-test.mjs",
     "test:integration:mysql": "node --import tsx --test tests/mysql.integration.ts",
-    "test:adapters": "node scripts/adapter-test.mjs"
+    "test:adapters": "node scripts/adapter-test.mjs",
+    "test:adapters:coverage": "c8 --clean=false npm run test:adapters"
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.4",
