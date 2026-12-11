@@ -20,18 +20,18 @@ export function MysqlPermissionResultView({
   graph,
   result,
   onSelect,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   result: MysqlPermissionResult;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   return (
     <>
-      <p role="status">
+      <output className="d-block mb-3">
         <strong>{MYSQL_ACCESS_STATUS[result.status]}</strong>
         <br />
         {result.context}
-      </p>
+      </output>
       <h4>Grant paths</h4>
       {!result.reasons.length ? (
         <p>No matching grant paths in the visible metadata.</p>
@@ -89,11 +89,11 @@ export function MysqlPermissionAnalysis({
   graph,
   onSelect,
   selection,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   selection?: Selection;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   const access = graph.access;
   const initialRoleId =
     selection?.kind === "role" ? selection.roleId : access.effectiveRoleId;
@@ -118,10 +118,10 @@ export function MysqlPermissionAnalysis({
     ...(metadata?.mandatoryRoleIds ?? []),
   ]);
   const object = access.objects.find((item) => item.id === objectId);
-  const privileges = object
+  const privileges: readonly string[] = object
     ? mysqlPrivilegesForObject(object)
     : [...MYSQL_OBJECT_PRIVILEGES];
-  const chosenPrivilege = privileges.some((item) => item === privilege)
+  const chosenPrivilege = privileges.includes(privilege)
     ? privilege
     : (privileges[0] ?? "SELECT");
   const result = analyzeMysqlPermission(
@@ -142,7 +142,7 @@ export function MysqlPermissionAnalysis({
       </p>
       <div className="tool-form">
         <label>
-          Account or role
+          <span>Account or role</span>
           <select
             className="form-select form-select-sm"
             value={roleId}
@@ -164,7 +164,7 @@ export function MysqlPermissionAnalysis({
           </select>
         </label>
         <label>
-          Object
+          <span>Object</span>
           <select
             className="form-select form-select-sm"
             value={objectId}
@@ -178,7 +178,7 @@ export function MysqlPermissionAnalysis({
           </select>
         </label>
         <label>
-          Privilege
+          <span>Privilege</span>
           <select
             className="form-select form-select-sm"
             value={chosenPrivilege}
@@ -190,7 +190,7 @@ export function MysqlPermissionAnalysis({
           </select>
         </label>
         <label>
-          Role context
+          <span>Role context</span>
           <select
             className="form-select form-select-sm"
             value={mode}
@@ -231,11 +231,12 @@ export function MysqlPermissionAnalysis({
                     checked={selected.includes(role.id)}
                     onChange={(event) =>
                       setSelected((current) =>
-                        event.target.checked
-                          ? metadata?.engine === "mariadb"
-                            ? [role.id]
-                            : [...current, role.id]
-                          : current.filter((id) => id !== role.id),
+                        selectedRootRoles(
+                          current,
+                          role.id,
+                          event.target.checked,
+                          metadata?.engine === "mariadb",
+                        ),
                       )
                     }
                   />
@@ -257,4 +258,14 @@ export function MysqlPermissionAnalysis({
       </div>
     </section>
   );
+}
+
+function selectedRootRoles(
+  current: string[],
+  id: string,
+  checked: boolean,
+  single: boolean,
+) {
+  if (!checked) return current.filter((value) => value !== id);
+  return single ? [id] : [...current, id];
 }

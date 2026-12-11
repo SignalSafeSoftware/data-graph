@@ -56,25 +56,9 @@ const PRIVILEGES = `SELECT GRANTEE grantee,PRIVILEGE_TYPE privilege,IS_GRANTABLE
  UNION ALL SELECT GRANTEE,PRIVILEGE_TYPE,IS_GRANTABLE,'schema',TABLE_SCHEMA,NULL,NULL FROM information_schema.SCHEMA_PRIVILEGES
  UNION ALL SELECT GRANTEE,PRIVILEGE_TYPE,IS_GRANTABLE,'table',TABLE_SCHEMA,TABLE_NAME,NULL FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA=?
  UNION ALL SELECT GRANTEE,PRIVILEGE_TYPE,IS_GRANTABLE,'column',TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMN_PRIVILEGES WHERE TABLE_SCHEMA=?`;
-export async function readMysqlAccess(
-  client: DatabaseClient,
-  tables: Table[],
-  database: string,
-  maria: boolean,
-  version: string,
-): Promise<DatabaseAccess> {
-  const notes = [
-    "Grant metadata is limited by the connected account’s inspection privileges. Global grants apply beyond this database; table and column grants are limited to visible relations. Grantor identities are not reported by these catalogs.",
-  ];
-  const currentRaw = text(
-    (await client.query("SELECT CURRENT_USER() AS account")).rows[0] ?? {},
-    "account",
-  );
-  const split = currentRaw.lastIndexOf("@");
-  const current: [string, string] = [
-    currentRaw.slice(0, split),
-    currentRaw.slice(split + 1),
-  ];
+type AccessRow = Record<string, unknown>;
+type MysqlAnalysis = NonNullable<DatabaseAccess["mysqlAnalysis"]>;
+function roleRegistry(maria: boolean) {
   const roles = new Map<string, DatabaseRole>();
   function ensure(user: string, host: string, isRole = false) {
     const id = accountId(user, host);
@@ -106,29 +90,36 @@ export async function readMysqlAccess(
     }
     return role;
   }
+  return { roles, ensure };
+}
+type RoleRegistry = ReturnType<typeof roleRegistry>;
+async function readAccounts(
+  client: DatabaseClient,
+  maria: boolean,
+  registry: RoleRegistry,
+) {
   const accounts = await optionalRows(
     client,
     maria
       ? "SELECT User AS user,Host AS host,JSON_VALUE(Priv,'$.is_role') AS isRole,JSON_VALUE(Priv,'$.account_locked') AS locked,JSON_VALUE(Priv,'$.default_role') AS defaultRole FROM mysql.global_priv ORDER BY User,Host"
       : "SELECT User AS user,Host AS host,account_locked AS locked FROM mysql.user ORDER BY User,Host",
   );
-  if (accounts)
-    for (const row of accounts) {
-      const role = ensure(
-        text(row, "user"),
-        text(row, "host"),
-        maria && yes(row["isRole"]),
-      );
-      role.accountLocked = yes(row["locked"]);
-      role.canLogin = !role.isRole && !role.accountLocked;
-    }
-  else
-    notes.push(
-      "Server-wide account details are unavailable. Users and roles shown here are those disclosed by the current account’s metadata.",
+  for (const row of accounts ?? []) {
+    const role = registry.ensure(
+      text(row, "user"),
+      text(row, "host"),
+      maria && yes(row["isRole"]),
     );
-  const effectiveRole = ensure(...current);
-  effectiveRole.canLogin = true;
-  const memberships: DatabaseAccess["memberships"] = [];
+    role.accountLocked = yes(row["locked"]);
+    role.canLogin = !role.isRole && !role.accountLocked;
+  }
+  return accounts;
+}
+async function readMemberships(
+  client: DatabaseClient,
+  maria: boolean,
+  registry: RoleRegistry,
+) {
   const fullEdges = await optionalRows(
     client,
     maria
@@ -144,20 +135,20 @@ export async function readMysqlAccess(
           : "SELECT GRANTEE AS memberUser,GRANTEE_HOST AS memberHost,ROLE_NAME AS roleUser,ROLE_HOST AS roleHost,IS_GRANTABLE AS adminOption,IS_DEFAULT AS isDefault FROM information_schema.APPLICABLE_ROLES",
       )
     ).rows;
-  if (!fullEdges)
-    notes.push(
-      "Memberships are limited to applicable roles disclosed for this session.",
-    );
+  const memberships: DatabaseAccess["memberships"] = [];
   for (const edge of edges) {
     const member =
       "memberAccount" in edge
         ? parseGrantee(text(edge, "memberAccount"))
         : [text(edge, "memberUser"), text(edge, "memberHost")];
-    const user = member[0],
-      host = member[1];
+    const [user, host] = member;
     if (user === undefined || host === undefined) continue;
-    const memberRole = ensure(user, host);
-    const role = ensure(text(edge, "roleUser"), text(edge, "roleHost"), true);
+    const memberRole = registry.ensure(user, host);
+    const role = registry.ensure(
+      text(edge, "roleUser"),
+      text(edge, "roleHost"),
+      true,
+    );
     memberships.push({
       memberId: memberRole.id,
       roleId: role.id,
@@ -165,6 +156,14 @@ export async function readMysqlAccess(
       adminOption: yes(edge["adminOption"]),
     });
   }
+  return { memberships, complete: fullEdges !== undefined };
+}
+async function readSessionRoles(
+  client: DatabaseClient,
+  maria: boolean,
+  registry: RoleRegistry,
+  effectiveRole: DatabaseRole,
+) {
   const enabled = (
     await client.query(
       maria
@@ -176,24 +175,38 @@ export async function readMysqlAccess(
     ...new Set([
       effectiveRole.id,
       ...enabled.map(
-        (row) => ensure(text(row, "user"), text(row, "host"), true).id,
+        (row) => registry.ensure(text(row, "user"), text(row, "host"), true).id,
       ),
     ]),
   ];
-  if (!maria)
-    notes.push(
-      "MySQL roles are accounts. Roles are identified by role membership metadata; an unassigned locked account is shown as a user rather than guessed to be a role. Session analysis uses enabled roles. Other contexts use login defaults or explicitly selected hypothetical roles.",
-    );
-  const defaults: { memberId: string; roleId: string }[] = [];
+}
+function accountDefaults(
+  accounts: AccessRow[],
+  registry: RoleRegistry,
+): MysqlAnalysis["defaults"] {
+  return accounts.flatMap((row) => {
+    const defaultRole = row["defaultRole"];
+    if (typeof defaultRole !== "string" || !defaultRole) return [];
+    return [
+      {
+        memberId: accountId(text(row, "user"), text(row, "host")),
+        roleId: registry.ensure(defaultRole, "", true).id,
+      },
+    ];
+  });
+}
+async function readDefaults(
+  client: DatabaseClient,
+  maria: boolean,
+  registry: RoleRegistry,
+  accounts: AccessRow[] | undefined,
+  effectiveRole: DatabaseRole,
+) {
+  let defaults: MysqlAnalysis["defaults"] = [];
   let defaultsComplete = false;
   if (maria && accounts) {
     defaultsComplete = true;
-    for (const row of accounts)
-      if (typeof row["defaultRole"] === "string" && row["defaultRole"])
-        defaults.push({
-          memberId: accountId(text(row, "user"), text(row, "host")),
-          roleId: ensure(row["defaultRole"], "", true).id,
-        });
+    defaults = accountDefaults(accounts, registry);
   }
   if (!maria) {
     const rows = await optionalRows(
@@ -201,11 +214,14 @@ export async function readMysqlAccess(
       "SELECT USER AS user,HOST AS host,DEFAULT_ROLE_USER AS roleUser,DEFAULT_ROLE_HOST AS roleHost FROM mysql.default_roles",
     );
     defaultsComplete = rows !== undefined;
-    for (const row of rows ?? [])
-      defaults.push({
-        memberId: ensure(text(row, "user"), text(row, "host")).id,
-        roleId: ensure(text(row, "roleUser"), text(row, "roleHost"), true).id,
-      });
+    defaults = (rows ?? []).map((row) => ({
+      memberId: registry.ensure(text(row, "user"), text(row, "host")).id,
+      roleId: registry.ensure(
+        text(row, "roleUser"),
+        text(row, "roleHost"),
+        true,
+      ).id,
+    }));
   }
   const applicable = (
     await client.query(
@@ -216,14 +232,27 @@ export async function readMysqlAccess(
   ).rows;
   const mandatoryRoleIds = applicable
     .filter((row) => yes(row["mandatory"]))
-    .map((row) => ensure(text(row, "user"), text(row, "host"), true).id);
+    .map(
+      (row) => registry.ensure(text(row, "user"), text(row, "host"), true).id,
+    );
   if (!defaultsComplete)
-    for (const row of applicable)
-      if (yes(row["isDefault"]))
-        defaults.push({
+    defaults.push(
+      ...applicable
+        .filter((row) => yes(row["isDefault"]))
+        .map((row) => ({
           memberId: effectiveRole.id,
-          roleId: ensure(text(row, "user"), text(row, "host"), true).id,
-        });
+          roleId: registry.ensure(text(row, "user"), text(row, "host"), true)
+            .id,
+        })),
+    );
+  return { defaults, defaultsComplete, mandatoryRoleIds };
+}
+async function readRestrictions(
+  client: DatabaseClient,
+  maria: boolean,
+  version: string,
+  registry: RoleRegistry,
+) {
   let activateAllOnLogin = false,
     partialRevokes = false;
   if (!maria) {
@@ -236,14 +265,10 @@ export async function readMysqlAccess(
     activateAllOnLogin = yes(row["activateAll"]);
     partialRevokes = yes(row["partialRevokes"]);
   }
-  const restrictions: {
-    roleId: string;
-    database: string;
-    privileges: string[];
-  }[] = [];
   let restrictionsComplete = maria
     ? Number(version.split(".")[0]) < 13
     : !partialRevokes;
+  const restrictions: MysqlAnalysis["restrictions"] = [];
   if (!maria && partialRevokes) {
     const rows = await optionalRows(
       client,
@@ -253,109 +278,129 @@ export async function readMysqlAccess(
     const schema = z.array(
       z.strictObject({ Database: z.string(), Privileges: z.array(z.string()) }),
     );
-    for (const row of rows ?? [])
-      for (const item of schema.parse(
-        typeof row["restrictions"] === "string"
-          ? JSON.parse(row["restrictions"])
-          : (row["restrictions"] ?? []),
-      ))
-        restrictions.push({
-          roleId: ensure(text(row, "user"), text(row, "host")).id,
+    for (const row of rows ?? []) {
+      const raw = row["restrictions"];
+      const items = schema.parse(
+        typeof raw === "string" ? JSON.parse(raw) : (raw ?? []),
+      );
+      restrictions.push(
+        ...items.map((item) => ({
+          roleId: registry.ensure(text(row, "user"), text(row, "host")).id,
           database: item.Database,
           privileges: item.Privileges,
-        });
+        })),
+      );
+    }
   }
-  const catalogChecks = [];
-  for (const name of ["db", "tables_priv", "columns_priv"])
-    catalogChecks.push(
-      await optionalRows(client, `SELECT User,Host FROM mysql.${name}`),
-    );
-  const grantsComplete =
-    accounts !== undefined && catalogChecks.every((rows) => rows !== undefined);
-  const mysqlAnalysis = {
-    engine: maria ? "mariadb" : "mysql",
-    grantsComplete,
-    membershipsComplete: fullEdges !== undefined,
-    defaultsComplete,
-    defaults,
+  return {
     activateAllOnLogin,
-    mandatoryRoleIds,
+    partialRevokes,
     restrictionsComplete,
     restrictions,
   };
+}
+function registerObject(
+  objects: Map<string, AccessObject>,
+  id: string,
+  kind: AccessObject["kind"],
+  name: string,
+  schema: string | null,
+  tableId: string | null = null,
+  column: string | null = null,
+): AccessObject {
+  const object: AccessObject = {
+    id,
+    kind,
+    name,
+    schema,
+    tableId,
+    column,
+    ownerRoleId: "",
+    rowSecurityEnabled: null,
+    rowSecurityForced: null,
+  };
+  objects.set(id, object);
+  return object;
+}
+function accessObjects(tables: Table[], database: string) {
   const objects = new Map<string, AccessObject>();
-  function object(
-    id: string,
-    kind: AccessObject["kind"],
-    name: string,
-    schema: string | null,
-    tableId: string | null = null,
-    column: string | null = null,
-  ) {
-    const value: AccessObject = {
-      id,
-      kind,
-      name,
-      schema,
-      tableId,
-      column,
-      ownerRoleId: "",
-      rowSecurityEnabled: null,
-      rowSecurityForced: null,
-    };
-    objects.set(id, value);
-    return value;
-  }
-  const server = object("server", "server", "Server-wide privileges", null);
-  const schema = object("schema:" + database, "schema", database, database);
+  registerObject(objects, "server", "server", "Server-wide privileges", null);
+  registerObject(objects, "schema:" + database, "schema", database, database);
   for (const table of tables)
-    object(
+    registerObject(
+      objects,
       "relation:" + table.id,
       table.kind,
       table.name,
       table.schema,
       table.id,
     );
+  return objects;
+}
+function grantTarget(
+  row: AccessRow,
+  tables: Table[],
+  database: string,
+  partialRevokes: boolean,
+  objects: Map<string, AccessObject>,
+) {
+  const scope = text(row, "scope");
+  if (scope === "server") return objects.get("server");
+  if (scope === "schema") {
+    if (!mysqlSchemaMatches(text(row, "schemaName"), database, partialRevokes))
+      return undefined;
+    return objects.get("schema:" + database);
+  }
+  const table = tables.find(
+    (table) =>
+      table.name === row["tableName"] && table.schema === row["schemaName"],
+  );
+  if (!table) return undefined;
+  if (scope !== "column") return objects.get("relation:" + table.id);
+  const name = text(row, "columnName");
+  if (!table.columns.some((column) => column.name === name)) return undefined;
+  const id = JSON.stringify(["column", table.id, name]);
+  return (
+    objects.get(id) ??
+    registerObject(
+      objects,
+      id,
+      "column",
+      table.name + "." + name,
+      table.schema,
+      table.id,
+      name,
+    )
+  );
+}
+interface GrantContext {
+  tables: Table[];
+  database: string;
+  maria: boolean;
+  partialRevokes: boolean;
+  registry: RoleRegistry;
+  objects: Map<string, AccessObject>;
+}
+async function readGrants(
+  client: DatabaseClient,
+  context: GrantContext,
+): Promise<PermissionGrant[]> {
   const grants: PermissionGrant[] = [];
-  for (const row of (await client.query(PRIVILEGES, [database, database]))
-    .rows) {
-    const grantee = text(row, "grantee");
-    const [user, host] = parseGrantee(grantee);
+  for (const row of (
+    await client.query(PRIVILEGES, [context.database, context.database])
+  ).rows) {
+    const [user, host] = parseGrantee(text(row, "grantee"));
     const role =
-      maria && user.toUpperCase() === "PUBLIC" && host === ""
+      context.maria && user.toUpperCase() === "PUBLIC" && host === ""
         ? null
-        : ensure(user, host, maria && host === "");
-    let target: AccessObject | undefined;
-    const scope = text(row, "scope");
-    if (scope === "server") target = server;
-    else if (scope === "schema") {
-      if (
-        !mysqlSchemaMatches(text(row, "schemaName"), database, partialRevokes)
-      )
-        continue;
-      target = schema;
-    } else {
-      const table = tables.find(
-        (table) =>
-          table.name === row["tableName"] && table.schema === row["schemaName"],
-      );
-      if (!table) continue;
-      if (scope === "column") {
-        const name = text(row, "columnName");
-        if (!table.columns.some((column) => column.name === name)) continue;
-        const id = JSON.stringify(["column", table.id, name]);
-        target =
-          objects.get(id) ??
-          object(
-            id,
-            "column",
-            table.name + "." + name,
-            table.schema,
-            table.id,
-            name,
-          );
-      } else target = objects.get("relation:" + table.id);
-    }
+        : context.registry.ensure(user, host, context.maria && host === "");
+    const target = grantTarget(
+      row,
+      context.tables,
+      context.database,
+      context.partialRevokes,
+      context.objects,
+    );
     if (!target) continue;
     const privilege = text(row, "privilege");
     grants.push({
@@ -366,13 +411,88 @@ export async function readMysqlAccess(
       privilege,
       grantable: yes(row["grantable"]),
       source: "explicit",
-      ...(scope === "schema" ? { scopePattern: text(row, "schemaName") } : {}),
+      ...(text(row, "scope") === "schema"
+        ? { scopePattern: text(row, "schemaName") }
+        : {}),
     });
   }
+  return grants;
+}
+export async function readMysqlAccess(
+  client: DatabaseClient,
+  tables: Table[],
+  database: string,
+  maria: boolean,
+  version: string,
+): Promise<DatabaseAccess> {
+  const notes = [
+    "Grant metadata is limited by the connected account’s inspection privileges. Global grants apply beyond this database; table and column grants are limited to visible relations. Grantor identities are not reported by these catalogs.",
+  ];
+  const currentRaw = text(
+    (await client.query("SELECT CURRENT_USER() AS account")).rows[0] ?? {},
+    "account",
+  );
+  const split = currentRaw.lastIndexOf("@");
+  const registry = roleRegistry(maria);
+  const accounts = await readAccounts(client, maria, registry);
+  if (!accounts)
+    notes.push(
+      "Server-wide account details are unavailable. Users and roles shown here are those disclosed by the current account’s metadata.",
+    );
+  const effectiveRole = registry.ensure(
+    currentRaw.slice(0, split),
+    currentRaw.slice(split + 1),
+  );
+  effectiveRole.canLogin = true;
+  const memberships = await readMemberships(client, maria, registry);
+  if (!memberships.complete)
+    notes.push(
+      "Memberships are limited to applicable roles disclosed for this session.",
+    );
+  await readSessionRoles(client, maria, registry, effectiveRole);
+  if (!maria)
+    notes.push(
+      "MySQL roles are accounts. Roles are identified by role membership metadata; an unassigned locked account is shown as a user rather than guessed to be a role. Session analysis uses enabled roles. Other contexts use login defaults or explicitly selected hypothetical roles.",
+    );
+  const defaults = await readDefaults(
+    client,
+    maria,
+    registry,
+    accounts,
+    effectiveRole,
+  );
+  const restrictions = await readRestrictions(client, maria, version, registry);
+  // These probes share one metadata connection and intentionally execute in order.
+  const catalogChecks = [
+    await optionalRows(client, "SELECT User,Host FROM mysql.db"),
+    await optionalRows(client, "SELECT User,Host FROM mysql.tables_priv"),
+    await optionalRows(client, "SELECT User,Host FROM mysql.columns_priv"),
+  ];
+  const objects = accessObjects(tables, database);
+  const grants = await readGrants(client, {
+    tables,
+    database,
+    maria,
+    partialRevokes: restrictions.partialRevokes,
+    registry,
+    objects,
+  });
   return accessSchema.parse({
-    mysqlAnalysis,
-    roles: [...roles.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    memberships,
+    mysqlAnalysis: {
+      engine: maria ? "mariadb" : "mysql",
+      grantsComplete:
+        accounts !== undefined &&
+        catalogChecks.every((rows) => rows !== undefined),
+      membershipsComplete: memberships.complete,
+      ...defaults,
+      activateAllOnLogin: restrictions.activateAllOnLogin,
+      restrictionsComplete: restrictions.restrictionsComplete,
+      restrictions: restrictions.restrictions,
+    },
+    roles: [...registry.roles.values()].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+    memberships: memberships.memberships,
     objects: [...objects.values()],
     grants,
     effectiveRoleId: effectiveRole.id,

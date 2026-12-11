@@ -119,8 +119,8 @@ function App() {
   }
   if (booting)
     return (
-      <main className="loading-screen" role="status">
-        Opening Database Graph…
+      <main className="loading-screen">
+        <output>Opening Database Graph…</output>
       </main>
     );
   if (graph && changingDatabase) {

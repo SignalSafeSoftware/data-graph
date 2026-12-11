@@ -18,7 +18,7 @@ interface Props {
   onRefresh: () => void;
   onClose: () => void;
 }
-export function DatabaseSelectionTable(props: Props) {
+export function DatabaseSelectionTable(props: Readonly<Props>) {
   const { connection, databases, active } = props;
   const scope = useMemo(
     () => connectionTableScope(connection, "server"),
@@ -78,12 +78,10 @@ export function DatabaseSelectionTable(props: Props) {
         label: "Status",
         kind: "text",
         sizing: "auto",
-        value: (row) =>
-          row.current && props.showCurrentDatabase
-            ? "Current"
-            : row.available
-              ? "Available"
-              : "Unavailable",
+        value: (row) => {
+          if (row.current && props.showCurrentDatabase) return "Current";
+          return row.available ? "Available" : "Unavailable";
+        },
         operators: ["equals"],
       },
     ],
@@ -112,22 +110,22 @@ export function DatabaseSelectionTable(props: Props) {
         onRefresh={props.onRefresh}
         bodyContent={
           props.loading ? (
-            <p role="status">Loading databases and table counts…</p>
+            <output className="d-block mb-3">
+              Loading databases and table counts…
+            </output>
           ) : undefined
         }
         toolbarButtons={
-          <>
-            <button
-              type="button"
-              className="data-table-icon"
-              aria-label="Close database picker"
-              title="Close database picker"
-              disabled={!active}
-              onClick={props.onClose}
-            >
-              <i className="bi bi-x-lg" aria-hidden="true" />
-            </button>
-          </>
+          <button
+            type="button"
+            className="data-table-icon"
+            aria-label="Close database picker"
+            title="Close database picker"
+            disabled={!active}
+            onClick={props.onClose}
+          >
+            <i className="bi bi-x-lg" aria-hidden="true" />
+          </button>
         }
       />
     </section>

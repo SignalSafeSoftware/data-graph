@@ -9,10 +9,13 @@ import { canvasBounds } from "./canvasPacking.js";
 import { isDatabaseUser } from "./access.js";
 import { AccessCanvas } from "./AccessCanvas.js";
 import type { AccessCanvasActions } from "./AccessCanvas.js";
-import type { AccessCanvasState } from "./workspaces.js";
 import { useWorkspaceLibrary } from "./useWorkspaceLibrary.js";
 import { connectionKey, workspaceStateSchema } from "./workspaces.js";
-import type { WorkspaceState, TreeState } from "./workspaces.js";
+import type {
+  AccessCanvasState,
+  WorkspaceState,
+  TreeState,
+} from "./workspaces.js";
 import { pushHistory, stepHistory } from "./history.js";
 import type { NavigationHistory } from "./history.js";
 import { focusTableIds, relationKey, selectionLabel } from "./catalog.js";
@@ -56,7 +59,7 @@ import { EditorSidebarLayout } from "@signalsafe/content-editor-react/EditorSide
 import { EditorTabs } from "@signalsafe/content-editor-react/EditorTabs";
 import { EditorCanvasToolbar } from "@signalsafe/content-editor-react/EditorCanvasToolbar";
 import { EditorStatusBar } from "@signalsafe/content-editor-react/EditorStatusBar";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph, Table } from "../shared/contracts.js";
 import { EditorActionIcon } from "@signalsafe/content-editor-react/EditorActionIcon";
 import {
   defaultGrouping,
@@ -90,7 +93,6 @@ import { resolveSelection, selectionKey } from "./selection.js";
 import type { Selection } from "./selection.js";
 const nodeTypes = { table: TableCard };
 const edgeTypes = { relationship: RelationshipEdge };
-type Tab = string;
 interface Props {
   queryClient: QueryClient;
   graph: DatabaseGraph;
@@ -100,6 +102,50 @@ interface Props {
   onLogout: () => void;
   onChangeDatabase: () => void;
 }
+function selectionBreadcrumbLabel(
+  graph: DatabaseGraph,
+  selection: Selection,
+  table: Table | undefined,
+): string | undefined {
+  switch (selection.kind) {
+    case "column":
+      return selection.column;
+    case "index":
+      return (
+        table?.indexes.find((item) => item.id === selection.objectId)?.name ??
+        selection.kind
+      );
+    case "constraint":
+      return (
+        table?.constraints.find((item) => item.id === selection.objectId)
+          ?.name ?? selection.kind
+      );
+    case "object":
+      return selectionLabel(graph, selection);
+    case "role":
+      return (
+        graph.access.roles.find((role) => role.id === selection.roleId)?.name ??
+        "Role"
+      );
+    case "permission":
+      return (
+        graph.access.objects.find((object) => object.id === selection.objectId)
+          ?.name ?? "Permissions"
+      );
+    case "permissions":
+      return "Permissions";
+    default:
+      return undefined;
+  }
+}
+function selectionBreadcrumb(
+  graph: DatabaseGraph,
+  selection: Selection,
+  table: Table | undefined,
+) {
+  const label = selectionBreadcrumbLabel(graph, selection, table);
+  return label === undefined ? [] : [{ id: selectionKey(selection), label }];
+}
 function Workspace({
   queryClient,
   graph: catalog,
@@ -108,7 +154,7 @@ function Workspace({
   onRefresh,
   onLogout,
   onChangeDatabase,
-}: Props) {
+}: Readonly<Props>) {
   const identity = connectionKey(catalog.connection);
   const { library, storageError, update } = useWorkspaceLibrary();
   const [initialState] = useState(
@@ -201,7 +247,7 @@ function Workspace({
   );
   const appearance = useAppearance();
   const layoutSubmenus = useEditorSubmenus();
-  const [tab, setTab] = useState<Tab>("Canvas");
+  const [tab, setTab] = useState<string>("Canvas");
   const [showFocusedDiagrams, setShowFocusedDiagrams] = useState(false);
   const [openedTables, setOpenedTables] = useState<OpenTableTab[]>([]);
   const [history, setHistory] = useState<NavigationHistory>({
@@ -501,50 +547,7 @@ function Workspace({
           },
         ]
       : []),
-    ...(current.kind === "column"
-      ? [{ id: selectionKey(current), label: current.column }]
-      : current.kind === "index" || current.kind === "constraint"
-        ? [
-            {
-              id: selectionKey(current),
-              label:
-                (current.kind === "index"
-                  ? table?.indexes
-                  : table?.constraints
-                )?.find((item) => item.id === current.objectId)?.name ??
-                current.kind,
-            },
-          ]
-        : current.kind === "object"
-          ? [
-              {
-                id: selectionKey(current),
-                label: selectionLabel(graph, current),
-              },
-            ]
-          : current.kind === "role"
-            ? [
-                {
-                  id: selectionKey(current),
-                  label:
-                    graph.access.roles.find(
-                      (role) => role.id === current.roleId,
-                    )?.name ?? "Role",
-                },
-              ]
-            : current.kind === "permission"
-              ? [
-                  {
-                    id: selectionKey(current),
-                    label:
-                      graph.access.objects.find(
-                        (object) => object.id === current.objectId,
-                      )?.name ?? "Permissions",
-                  },
-                ]
-              : current.kind === "permissions"
-                ? [{ id: selectionKey(current), label: "Permissions" }]
-                : []),
+    ...selectionBreadcrumb(graph, current, table),
   ];
   const currentState: WorkspaceState = {
     canvasMode,
@@ -592,12 +595,32 @@ function Workspace({
     }, 750);
     return () => clearTimeout(timer);
   }, [serializedState, storageError, update, identity]);
-  function navigateHistory(direction: number) {
-    const next = stepHistory(history, direction);
-    const target = next.entries[next.index];
-    if (target) choose(target);
-    setHistory(next);
-  }
+  const navigateHistory = useCallback(
+    (direction: number) => {
+      const next = stepHistory(history, direction);
+      const target = next.entries[next.index];
+      if (target) choose(target);
+      setHistory(next);
+    },
+    [history, choose],
+  );
+  const workspaceElement = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    function handleHistoryShortcut(event: KeyboardEvent) {
+      if (
+        !event.altKey ||
+        !(event.target instanceof Node) ||
+        !workspaceElement.current?.contains(event.target)
+      )
+        return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      navigateHistory(event.key === "ArrowLeft" ? -1 : 1);
+    }
+    window.addEventListener("keydown", handleHistoryShortcut);
+    return () => window.removeEventListener("keydown", handleHistoryShortcut);
+  }, [navigateHistory]);
+
   function restoreWorkspace(state: WorkspaceState) {
     setOnlyActiveAccessPaths(state.onlyActiveAccessPaths ?? false);
     setOnlyUserAccessPaths(state.onlyUserAccessPaths ?? false);
@@ -713,15 +736,7 @@ function Workspace({
     <main
       className="content-editor-shell database-editor"
       aria-label="Database editor"
-      onKeyDown={(event) => {
-        if (
-          event.altKey &&
-          (event.key === "ArrowLeft" || event.key === "ArrowRight")
-        ) {
-          event.preventDefault();
-          navigateHistory(event.key === "ArrowLeft" ? -1 : 1);
-        }
-      }}
+      ref={workspaceElement}
     >
       <EditorCommandBar
         title={graph.connection.database}
@@ -852,11 +867,7 @@ function Workspace({
           {storageError}
         </div>
       )}
-      {notice && (
-        <p className="tool-notice" role="status">
-          {notice}
-        </p>
-      )}
+      {notice && <output className="tool-notice d-block">{notice}</output>}
       <EditorSidebarLayout
         className="content-editor-columns database-columns"
         aria-label="Database workspace"
@@ -895,7 +906,7 @@ function Workspace({
                   className="bi bi-arrows-fullscreen me-2"
                   aria-hidden="true"
                 />
-                Fit all
+                <span>Fit all</span>
               </Dropdown.Item>
               <Dropdown.Item
                 as="button"
@@ -917,7 +928,7 @@ function Workspace({
                 }}
               >
                 <i className="bi bi-diagram-3 me-2" aria-hidden="true" />
-                Neighborhood
+                <span>Neighborhood</span>
               </Dropdown.Item>
             </EditorSubmenu>
             <EditorSubmenu
@@ -1420,7 +1431,7 @@ function Workspace({
     </main>
   );
 }
-export function Explorer(props: Props) {
+export function Explorer(props: Readonly<Props>) {
   return (
     <ReactFlowProvider>
       <Workspace {...props} />

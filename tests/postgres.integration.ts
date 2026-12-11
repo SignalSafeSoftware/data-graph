@@ -1,5 +1,6 @@
 import { verifySql } from "./sql-integration.js";
 import { test } from "node:test";
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { Client } from "pg";
 import { createApp } from "../server/app.js";
@@ -19,12 +20,13 @@ if (url.pathname !== "/database_graph_test")
   throw new Error("Integration tests only run against database_graph_test.");
 const headers = { "x-database-graph-request": "1" };
 test("real PostgreSQL catalog, role visibility, auth, refresh and session isolation", async () => {
+  const readerCredential = randomUUID();
   const admin = new Client({ connectionString: rawUrl });
   await admin.connect();
   const app = await createApp({ publicDirectory: "/nonexistent" });
   try {
     await admin.query(`CREATE SCHEMA graph_fixture; CREATE SCHEMA graph_hidden;
- CREATE ROLE graph_reader LOGIN PASSWORD 'disposable-reader';
+ CREATE ROLE graph_reader LOGIN PASSWORD '${readerCredential}';
  GRANT USAGE ON SCHEMA graph_fixture TO graph_reader;
  CREATE TABLE graph_fixture.accounts (tenant_id integer, id integer, name text NOT NULL DEFAULT 'untitled' UNIQUE CHECK (length(name)>0), PRIMARY KEY (tenant_id,id));
  COMMENT ON TABLE graph_fixture.accounts IS 'Customer accounts'; COMMENT ON COLUMN graph_fixture.accounts.name IS 'Display name';
@@ -60,7 +62,7 @@ test("real PostgreSQL catalog, role visibility, auth, refresh and session isolat
       port: Number(url.port || 5432),
       database: "database_graph_test",
       username: "graph_reader",
-      password: "disposable-reader",
+      password: readerCredential,
       tls: "disable",
     };
     const probe = new Client({

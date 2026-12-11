@@ -22,6 +22,6 @@ const ICONS = {
   primaryKey: "bi-key",
 } as const;
 export type SchemaIconKind = keyof typeof ICONS;
-export function SchemaIcon({ kind }: { kind: SchemaIconKind }) {
+export function SchemaIcon({ kind }: Readonly<{ kind: SchemaIconKind }>) {
   return <i className={"bi schema-icon " + ICONS[kind]} aria-hidden="true" />;
 }

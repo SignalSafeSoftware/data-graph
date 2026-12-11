@@ -1,17 +1,21 @@
 import { readPostgresExtras } from "./postgresExtras.js";
-import { catalogObjectKinds } from "../shared/contracts.js";
 import { readAccess } from "./access.js";
 import type { MetadataAdapter } from "./adapter.js";
-import type { DatabaseProvider } from "../shared/contracts.js";
 import type { DatabaseClient } from "./client.js";
 import { z } from "zod";
 import {
+  catalogObjectKinds,
   connectionSchema,
   foreignKeySchema,
   graphSchema,
   tableSchema,
 } from "../shared/contracts.js";
-import type { Connection, DatabaseGraph, Login } from "../shared/contracts.js";
+import type {
+  Connection,
+  DatabaseGraph,
+  Login,
+  DatabaseProvider,
+} from "../shared/contracts.js";
 
 export const postgresProvider: DatabaseProvider = {
   engine: "postgresql",

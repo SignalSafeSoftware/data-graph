@@ -7,12 +7,13 @@ import rateLimit from "@fastify/rate-limit";
 import staticFiles from "@fastify/static";
 import { databaseClient } from "./connections.js";
 import { readDatabases } from "./databases.js";
-import { selectDatabaseSchema, graphSchema } from "../shared/contracts.js";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import {
   emptySchema,
+  selectDatabaseSchema,
+  graphSchema,
   loginSchema,
   sessionSchema,
 } from "../shared/contracts.js";
@@ -42,7 +43,7 @@ export async function createApp(options: AppOptions = {}) {
   } as const;
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
-  app.addHook("onRequest", async (req, reply) => {
+  app.addHook("onRequest", (req, reply, done) => {
     reply
       .header("Cache-Control", "no-store")
       .header("X-Content-Type-Options", "nosniff")
@@ -63,6 +64,7 @@ export async function createApp(options: AppOptions = {}) {
           .code(403)
           .send({ message: "Request origin could not be verified." });
     }
+    done();
   });
   app.setErrorHandler((error, req, reply) => {
     if (
@@ -88,8 +90,8 @@ export async function createApp(options: AppOptions = {}) {
       .send({ message: "The request could not be completed." });
   });
   registerSqlRoute(app, sessions, COOKIE);
-  app.get("/api/health", async () => ({ status: "ok" }));
-  app.get("/api/session", async (req) =>
+  app.get("/api/health", () => ({ status: "ok" }));
+  app.get("/api/session", (req) =>
     sessionSchema.parse({
       connection: sessions.get(req.cookies[COOKIE])?.connection ?? null,
       defaultServer: options.defaultServer ?? "localhost",

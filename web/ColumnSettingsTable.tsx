@@ -7,10 +7,10 @@ import type { ColumnSetting } from "./columnSettings.js";
 export function ColumnSettingsTable({
   columns,
   onChange,
-}: {
+}: Readonly<{
   columns: ColumnSetting[];
   onChange: (columns: ColumnSetting[]) => void;
-}) {
+}>) {
   const container = useRef<HTMLDivElement>(null);
   const [nameWidth, setNameWidth] = useState(0);
   useLayoutEffect(() => {
@@ -22,7 +22,8 @@ export function ColumnSettingsTable({
       if (!firstCell) return;
       const style = getComputedStyle(firstCell);
       const padding =
-        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        Number.parseFloat(style.paddingLeft) +
+        Number.parseFloat(style.paddingRight);
       setNameWidth(
         Math.ceil(
           Math.max(

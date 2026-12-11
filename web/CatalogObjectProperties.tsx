@@ -8,11 +8,11 @@ export function CatalogObjectProperties({
   graph,
   objectId,
   onSelect,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   objectId: string;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   const object = graph.objects.find((item) => item.id === objectId);
   return (
     <InspectorFrame identity={objectId}>

@@ -44,6 +44,15 @@ export function resolveSelection(
   graph: DatabaseGraph,
   selection: Selection,
 ): Selection {
+  if ("tableId" in selection) return resolveTableSelection(graph, selection);
+  return resolveGlobalSelection(graph, selection);
+}
+
+type TableSelection = Extract<Selection, { tableId: string }>;
+function resolveGlobalSelection(
+  graph: DatabaseGraph,
+  selection: Exclude<Selection, TableSelection>,
+): Selection {
   if (selection.kind === "database") return selection;
   if (selection.kind === "object")
     return graph.objects.some(
@@ -53,16 +62,7 @@ export function resolveSelection(
     )
       ? selection
       : { kind: "database" };
-  if (selection.kind === "role") {
-    const role = graph.access.roles.find(
-      (item) => item.id === selection.roleId,
-    );
-    return role &&
-      ((isDatabaseUser(role) && graph.provider.capabilities.users) ||
-        (isDatabaseRole(role) && graph.provider.capabilities.roles))
-      ? selection
-      : { kind: "database" };
-  }
+  if (selection.kind === "role") return resolveRoleSelection(graph, selection);
   if (selection.kind === "permissions")
     return graph.provider.capabilities.permissions
       ? selection
@@ -72,6 +72,12 @@ export function resolveSelection(
       graph.access.objects.some((item) => item.id === selection.objectId)
       ? selection
       : { kind: "database" };
+  return selection;
+}
+function resolveTableSelection(
+  graph: DatabaseGraph,
+  selection: TableSelection,
+): Selection {
   const table = graph.tables.find((t) => t.id === selection.tableId);
   if (!table) return { kind: "database" };
   if (
@@ -95,4 +101,16 @@ export function resolveSelection(
   )
     return { kind: "table", tableId: table.id };
   return selection;
+}
+
+function resolveRoleSelection(
+  graph: DatabaseGraph,
+  selection: Extract<Selection, { kind: "role" }>,
+): Selection {
+  const role = graph.access.roles.find((item) => item.id === selection.roleId);
+  return role &&
+    ((isDatabaseUser(role) && graph.provider.capabilities.users) ||
+      (isDatabaseRole(role) && graph.provider.capabilities.roles))
+    ? selection
+    : { kind: "database" };
 }

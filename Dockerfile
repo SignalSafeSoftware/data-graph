@@ -3,7 +3,7 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY vendor ./vendor
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run typecheck && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 

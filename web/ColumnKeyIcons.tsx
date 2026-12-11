@@ -4,19 +4,15 @@ export function ColumnKeyIcons({
   primaryKey,
   foreignKey,
   ordinary = true,
-}: {
+}: Readonly<{
   primaryKey: boolean;
   foreignKey: boolean;
   ordinary?: boolean;
-}) {
-  const label =
-    primaryKey && foreignKey
-      ? "Primary key and foreign key"
-      : primaryKey
-        ? "Primary key"
-        : foreignKey
-          ? "Foreign key"
-          : "Column";
+}>) {
+  let label = "Column";
+  if (primaryKey) label = "Primary key";
+  if (foreignKey)
+    label = primaryKey ? "Primary key and foreign key" : "Foreign key";
   if (!primaryKey && !foreignKey && !ordinary) return null;
   return (
     <span

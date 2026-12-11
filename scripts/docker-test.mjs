@@ -1,5 +1,7 @@
+import { testCommand, npmCliPath } from "./testCommands.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
+const dockerExecutable = testCommand("docker");
 const suffix = process.pid + "-" + Date.now();
 const network = "database-graph-test-" + suffix;
 const database = network + "-db";
@@ -7,7 +9,7 @@ const app = network + "-app";
 const image = "database-graph-test:" + suffix;
 const password = "disposable-" + suffix;
 function docker(...args) {
-  return execFileSync("docker", args, { encoding: "utf8" }).trim();
+  return execFileSync(dockerExecutable, args, { encoding: "utf8" }).trim();
 }
 function run(command, args, env = {}) {
   const result = spawnSync(command, args, {
@@ -17,20 +19,20 @@ function run(command, args, env = {}) {
   if (result.status !== 0)
     throw new Error(command + " failed (" + result.status + ")");
 }
-async function untilReady(check) {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if (await check()) return;
-    } catch {
-      /* The private test service is still starting. */
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+async function untilReady(check, attempts = 60) {
+  if (attempts === 0)
+    throw new Error("Disposable service did not become ready");
+  try {
+    if (await check()) return;
+  } catch {
+    /* The private test service is still starting. */
   }
-  throw new Error("Disposable service did not become ready");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  return untilReady(check, attempts - 1);
 }
 await mkdir("artifacts", { recursive: true });
 try {
-  run("docker", ["build", "-t", image, "."]);
+  run(dockerExecutable, ["build", "-t", image, "."]);
   docker("network", "create", network);
   docker(
     "run",
@@ -72,7 +74,9 @@ try {
   );
   const port = docker("port", database, "5432/tcp").split(":").at(-1);
   const testUrl = `postgresql://postgres:${password}@127.0.0.1:${port}/database_graph_test`;
-  run("npm", ["run", "test:integration"], { DATABASE_GRAPH_TEST_URL: testUrl });
+  run(process.execPath, [npmCliPath, "run", "test:integration"], {
+    DATABASE_GRAPH_TEST_URL: testUrl,
+  });
   docker(
     "run",
     "-d",
@@ -102,7 +106,7 @@ try {
     const r = await fetch(origin + "/api/health");
     return r.ok;
   });
-  run("npm", ["run", "test:browser"], {
+  run(process.execPath, [npmCliPath, "run", "test:browser"], {
     DATABASE_GRAPH_TEST_URL: testUrl,
     DATABASE_GRAPH_TEST_ORIGIN: origin,
   });
@@ -135,7 +139,7 @@ try {
   console.log(stats);
 } finally {
   for (const container of [app, database]) {
-    spawnSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+    spawnSync(dockerExecutable, ["rm", "-f", container], { stdio: "ignore" });
   }
-  spawnSync("docker", ["network", "rm", network], { stdio: "ignore" });
+  spawnSync(dockerExecutable, ["network", "rm", network], { stdio: "ignore" });
 }

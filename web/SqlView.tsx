@@ -18,11 +18,11 @@ export function SqlView({
   connection,
   queryClient,
   active,
-}: {
+}: Readonly<{
   connection: Connection;
   queryClient: QueryClient;
   active: boolean;
-}) {
+}>) {
   const [sql, setSql] = useState("SELECT 1 AS example;");
   const [result, setResult] = useState<SqlResult | null>(null);
   const [error, setError] = useState("");
@@ -85,8 +85,8 @@ export function SqlView({
     try {
       setResult(await request("sql", sqlResultSchema, input.data));
       setRevision((value) => value + 1);
-    } catch (failure) {
-      setError(message(failure));
+    } catch (error_) {
+      setError(message(error_));
     } finally {
       busy.current = false;
       setRunning(false);
@@ -144,26 +144,45 @@ export function SqlView({
               Read-only SELECT / WITH queries. Ctrl/⌘+Enter runs the query.
               First 100 rows; 10 second limit.
             </span>
-            <p role="status" className="small text-body-secondary mb-0">
-              {running
-                ? "Executing query…"
-                : result
-                  ? `${result.rows.length} ${result.rows.length === 1 ? "row" : "rows"} returned in ${Math.round(result.durationMs)} ms.${result.hasMore ? " More rows exist; refine the SQL to filter or sort the full result." : ""}${result.truncated ? " Long cell values were shortened." : ""}`
-                  : "Run a query to see its results."}
-            </p>
+            <output className="small text-body-secondary mb-0">
+              {queryStatus(running, result)}
+            </output>
           </div>
         }
         bodyContent={
           result ? undefined : (
-            <div
-              className="sql-result-status"
-              role={error ? "alert" : "status"}
-            >
-              {error || (running ? "Executing query…" : "No items.")}
-            </div>
+            <SqlResultStatus error={error} running={running} />
           )
         }
       />
     </section>
+  );
+}
+
+function queryStatus(running: boolean, result: SqlResult | null): string {
+  if (running) return "Executing query…";
+  if (!result) return "Run a query to see its results.";
+  const noun = result.rows.length === 1 ? "row" : "rows";
+  let status = `${result.rows.length} ${noun} returned in ${Math.round(result.durationMs)} ms.`;
+  if (result.hasMore)
+    status +=
+      " More rows exist; refine the SQL to filter or sort the full result.";
+  if (result.truncated) status += " Long cell values were shortened.";
+  return status;
+}
+function SqlResultStatus({
+  error,
+  running,
+}: Readonly<{ error: string; running: boolean }>) {
+  if (error)
+    return (
+      <div className="sql-result-status" role="alert">
+        {error}
+      </div>
+    );
+  return (
+    <output className="sql-result-status d-block">
+      {running ? "Executing query…" : "No items."}
+    </output>
   );
 }

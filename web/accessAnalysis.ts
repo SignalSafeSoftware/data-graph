@@ -1,4 +1,4 @@
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { AccessObject, DatabaseGraph } from "../shared/contracts.js";
 import { roleName } from "./access.js";
 export function membershipPath(
   graph: DatabaseGraph,
@@ -31,24 +31,7 @@ export function explainAccess(
   const role = graph.access.roles.find((item) => item.id === roleId),
     object = graph.access.objects.find((item) => item.id === objectId);
   if (!role || !object) return null;
-  const targetIds = new Set([objectId]);
-  if (
-    object.column &&
-    ["SELECT", "INSERT", "UPDATE", "REFERENCES"].includes(privilege)
-  ) {
-    const table = graph.access.objects.find(
-      (item) => item.tableId === object.tableId && !item.column,
-    );
-    if (table) targetIds.add(table.id);
-  }
-  if (graph.connection.adapter === "mysql") {
-    for (const candidate of graph.access.objects)
-      if (
-        candidate.kind === "server" ||
-        (candidate.kind === "schema" && candidate.schema === object.schema)
-      )
-        targetIds.add(candidate.id);
-  }
+  const targetIds = accessTargetIds(graph, object, privilege);
   const reasons = graph.access.grants
     .filter(
       (grant) =>
@@ -60,12 +43,7 @@ export function explainAccess(
     )
     .map((grant) => ({
       grant,
-      kind:
-        grant.granteeId === null
-          ? "PUBLIC"
-          : grant.granteeId === roleId
-            ? "Direct"
-            : "Inherited",
+      kind: grantKind(grant.granteeId, roleId),
       path: grant.granteeId
         ? (membershipPath(graph, roleId, grant.granteeId)?.map((id) =>
             roleName(graph, id),
@@ -113,4 +91,34 @@ export function explainAccess(
       role.bypassRowSecurity ||
       (owns && !tableObject?.rowSecurityForced),
   };
+}
+
+function grantKind(granteeId: string | null, roleId: string) {
+  if (granteeId === null) return "PUBLIC";
+  return granteeId === roleId ? "Direct" : "Inherited";
+}
+function accessTargetIds(
+  graph: DatabaseGraph,
+  object: AccessObject,
+  privilege: string,
+) {
+  const targetIds = new Set([object.id]);
+  if (
+    object.column &&
+    ["SELECT", "INSERT", "UPDATE", "REFERENCES"].includes(privilege)
+  ) {
+    const table = graph.access.objects.find(
+      (item) => item.tableId === object.tableId && !item.column,
+    );
+    if (table) targetIds.add(table.id);
+  }
+  if (graph.connection.adapter === "mysql") {
+    for (const candidate of graph.access.objects)
+      if (
+        candidate.kind === "server" ||
+        (candidate.kind === "schema" && candidate.schema === object.schema)
+      )
+        targetIds.add(candidate.id);
+  }
+  return targetIds;
 }

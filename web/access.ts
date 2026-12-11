@@ -12,15 +12,13 @@ export function applicableGrants(
   return graph.access.grants.flatMap<{
     grant: PermissionGrant;
     via: "Direct" | "Inherited" | "PUBLIC";
-  }>((grant) =>
-    grant.granteeId === null
-      ? [{ grant, via: "PUBLIC" as const }]
-      : grant.granteeId === roleId
-        ? [{ grant, via: "Direct" as const }]
-        : role.usableRoleIds.includes(grant.granteeId)
-          ? [{ grant, via: "Inherited" as const }]
-          : [],
-  );
+  }>((grant) => {
+    if (grant.granteeId === null) return [{ grant, via: "PUBLIC" }];
+    if (grant.granteeId === roleId) return [{ grant, via: "Direct" }];
+    if (role.usableRoleIds.includes(grant.granteeId))
+      return [{ grant, via: "Inherited" }];
+    return [];
+  });
 }
 export function roleName(graph: DatabaseGraph, id: string | null): string {
   return id === null

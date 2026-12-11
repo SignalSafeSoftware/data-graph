@@ -11,11 +11,11 @@ export function DependencyView({
   graph,
   selection,
   onSelect,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   selection: Selection;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   const [depth, setDepth] = useState(1);
   const id = selectedEntity(selection);
   if (!graph.provider.capabilities.dependencies)
@@ -28,7 +28,7 @@ export function DependencyView({
         recorded by the engine may be absent.
       </p>
       <label className="form-label">
-        Depth
+        <span>Depth</span>
         <select
           className="form-select form-select-sm"
           value={depth}

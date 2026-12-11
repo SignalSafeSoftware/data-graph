@@ -14,12 +14,12 @@ export function DiagramTables({
   queryClient,
   selected,
   onChange,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   queryClient: QueryClient;
   selected: string[];
   onChange: (keys: string[]) => void;
-}) {
+}>) {
   const scope = useMemo(
     () => connectionTableScope(graph.connection),
     [graph.connection],

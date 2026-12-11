@@ -5,11 +5,11 @@ export function DependencyItems({
   graph,
   entityId,
   onSelect,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   entityId: string;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   const references = dependenciesFor(graph, entityId, "references"),
     dependents = dependenciesFor(graph, entityId, "dependents");
   return (

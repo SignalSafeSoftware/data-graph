@@ -1,7 +1,13 @@
 import dagre from "@dagrejs/dagre";
+import { compareGraphKeys } from "./graphOrdering.js";
 import { MarkerType } from "@xyflow/react";
 import type { Node, Edge } from "@xyflow/react";
-import type { DatabaseGraph, PermissionGrant } from "../shared/contracts.js";
+import type {
+  DatabaseGraph,
+  PermissionGrant,
+  DatabaseRole,
+  AccessObject,
+} from "../shared/contracts.js";
 import { analyzeMysqlPermission } from "../shared/mysqlPermissionAnalysis.js";
 import { isDatabaseRole, isDatabaseUser } from "./access.js";
 import { membershipPath } from "./accessAnalysis.js";
@@ -128,28 +134,371 @@ const priority: Record<AccessPathState, number> = {
 function stronger(a: AccessPathState, b: AccessPathState) {
   return priority[a] >= priority[b] ? a : b;
 }
+interface GrantGroup {
+  source: string;
+  target: string;
+  grants: PermissionGrant[];
+}
+interface PathMarks {
+  edges: Map<string, AccessPathState>;
+  nodes: Map<string, AccessPathState>;
+}
+type Memberships = DatabaseGraph["access"]["memberships"];
+type Focus = { userId: string; activeOnly?: boolean };
+function selectedAccessRole(
+  graph: DatabaseGraph,
+  selection: Selection,
+  focus?: Focus,
+) {
+  if (focus)
+    return graph.access.roles.find(
+      (role) => role.id === focus.userId && isDatabaseUser(role),
+    );
+  if (selection.kind === "role")
+    return graph.access.roles.find((role) => role.id === selection.roleId);
+  return undefined;
+}
+function groupedAccessGrants(grants: PermissionGrant[]) {
+  const grouped = new Map<string, GrantGroup>();
+  for (const grant of grants) {
+    const source =
+      grant.granteeId === null ? publicId : accessRoleNodeId(grant.granteeId);
+    const target = accessObjectNodeId(grant.objectId);
+    const id = JSON.stringify(["grant", source, target]);
+    const entry = grouped.get(id) ?? { source, target, grants: [] };
+    entry.grants.push(grant);
+    grouped.set(id, entry);
+  }
+  return grouped;
+}
+function markAccessNode(marks: PathMarks, id: string, state: AccessPathState) {
+  marks.nodes.set(id, stronger(marks.nodes.get(id) ?? "normal", state));
+}
+function markMembershipPath(
+  marks: PathMarks,
+  path: string[] | null,
+  state: AccessPathState,
+) {
+  if (!path) return;
+  for (let index = 1; index < path.length; index++) {
+    const from = path[index - 1],
+      to = path[index];
+    if (!from || !to) continue;
+    const key = membershipKey(from, to);
+    marks.edges.set(key, stronger(marks.edges.get(key) ?? "normal", state));
+    markAccessNode(marks, accessRoleNodeId(from), state);
+    markAccessNode(marks, accessRoleNodeId(to), state);
+  }
+}
+function traceAccessPaths(
+  graph: DatabaseGraph,
+  grouped: Map<string, GrantGroup>,
+  role: DatabaseRole | undefined,
+): PathMarks {
+  const marks: PathMarks = { edges: new Map(), nodes: new Map() };
+  if (!role) return marks;
+  for (const [id, entry] of grouped) {
+    for (const grant of entry.grants) {
+      const state = grantState(graph, grant, role.id);
+      if (state === "normal") continue;
+      marks.edges.set(id, stronger(marks.edges.get(id) ?? "normal", state));
+      markAccessNode(marks, entry.source, state);
+      markAccessNode(marks, entry.target, state);
+      if (!grant.granteeId) continue;
+      const path =
+        state === "active"
+          ? activeMembershipPath(graph, role.id, grant.granteeId)
+          : membershipPath(graph, role.id, grant.granteeId);
+      markMembershipPath(marks, path, state);
+    }
+  }
+  return marks;
+}
+function roleKind(role: DatabaseRole) {
+  if (!isDatabaseRole(role)) return "User";
+  return isDatabaseUser(role) ? "User and role" : "Role";
+}
+function roleSummary(role: DatabaseRole) {
+  if (role.accountLocked === true) return "Account locked";
+  return isDatabaseRole(role) ? "Role membership" : "Database account";
+}
+function roleAccessNode(
+  role: DatabaseRole,
+  memberships: Memberships,
+  grants: PermissionGrant[],
+  activeSelection: string,
+  marks: PathMarks,
+  selectedRole: DatabaseRole | undefined,
+): AccessNode {
+  const id = accessRoleNodeId(role.id),
+    isRole = isDatabaseRole(role);
+  return {
+    id,
+    type: "access",
+    ariaLabel: (isRole ? "Role: " : "User: ") + role.name,
+    position: { x: 0, y: 0 },
+    width: ACCESS_WIDTH,
+    height: ACCESS_HEIGHT,
+    selected:
+      activeSelection === selectionKey({ kind: "role", roleId: role.id }),
+    data: {
+      label: role.name,
+      kind: roleKind(role),
+      icon: isRole ? "role" : "user",
+      selection: { kind: "role", roleId: role.id },
+      summary: [
+        roleSummary(role),
+        `${memberships.filter((edge) => edge.memberId === role.id).length} memberships · ${grants.filter((grant) => grant.granteeId === role.id).length} declared grants`,
+      ],
+      pathState: marks.nodes.get(id) ?? "normal",
+      dimmed:
+        !!selectedRole && role.id !== selectedRole.id && !marks.nodes.has(id),
+      key: JSON.stringify(["principal", role.name]),
+    },
+  };
+}
+function publicAccessNode(
+  marks: PathMarks,
+  selectedRole: DatabaseRole | undefined,
+): AccessNode {
+  return {
+    id: publicId,
+    type: "access",
+    position: { x: 0, y: 0 },
+    width: ACCESS_WIDTH,
+    height: ACCESS_HEIGHT,
+    data: {
+      label: "PUBLIC",
+      kind: "All accounts",
+      icon: "role",
+      selection: { kind: "permissions" },
+      summary: [
+        "Implicit public grants",
+        "Applies without explicit membership",
+      ],
+      pathState: marks.nodes.get(publicId) ?? "normal",
+      dimmed: !!selectedRole && !marks.nodes.has(publicId),
+      key: publicId,
+    },
+  };
+}
+function objectAccessNode(
+  graph: DatabaseGraph,
+  object: AccessObject,
+  grants: PermissionGrant[],
+  activeSelection: string,
+  marks: PathMarks,
+  selectedRole: DatabaseRole | undefined,
+): AccessNode {
+  const id = accessObjectNodeId(object.id);
+  const privileges = [
+    ...new Set(
+      grants
+        .filter((grant) => grant.objectId === object.id)
+        .map((grant) => grant.privilege),
+    ),
+  ].sort(compareGraphKeys);
+  return {
+    id,
+    type: "access",
+    position: { x: 0, y: 0 },
+    width: ACCESS_WIDTH,
+    height: ACCESS_HEIGHT,
+    selected:
+      activeSelection ===
+      selectionKey({ kind: "permission", objectId: object.id }),
+    data: {
+      label: object.name,
+      kind: object.kind + " permissions",
+      icon: "permission",
+      selection: { kind: "permission", objectId: object.id },
+      summary: [
+        privileges.length
+          ? privileges.join(", ")
+          : "No explicit grants in visible metadata",
+        object.kind === "server" &&
+        graph.access.mysqlAnalysis?.restrictions.length
+          ? "Global grants can have database exceptions"
+          : "Select for permission properties",
+      ],
+      pathState: marks.nodes.get(id) ?? "normal",
+      dimmed: !!selectedRole && !marks.nodes.has(id),
+      key: JSON.stringify([
+        "permission",
+        object.kind,
+        object.schema,
+        object.name,
+        object.column,
+      ]),
+    },
+  };
+}
+function edgeStroke(state: AccessPathState) {
+  if (state === "active") return "var(--bs-primary)";
+  if (state === "unknown" || state === "restricted")
+    return "var(--bs-warning-text-emphasis)";
+  return "var(--bs-body-color)";
+}
+function edgeOpacity(
+  state: AccessPathState,
+  selectedRole: DatabaseRole | undefined,
+) {
+  if (selectedRole && state === "normal") return 0.15;
+  return state === "inactive" ? 0.55 : 1;
+}
+function accessEdge(
+  id: string,
+  source: string,
+  target: string,
+  fullLabel: string,
+  marks: PathMarks,
+  selectedRole: DatabaseRole | undefined,
+): AccessEdge {
+  const privileges = fullLabel.split(", ");
+  const label =
+    privileges.length > 4
+      ? privileges.slice(0, 3).join(", ") +
+        ` · ${privileges.length - 3} more privileges`
+      : fullLabel;
+  const state = marks.edges.get(id) ?? "normal",
+    highlighted = state === "active";
+  return {
+    id,
+    source,
+    target,
+    type: "access",
+    sourceHandle: "out",
+    targetHandle: "in",
+    markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15 },
+    ariaLabel: fullLabel + " · " + state,
+    data: { label, fullLabel, pathState: state, highlighted },
+    style: {
+      stroke: edgeStroke(state),
+      strokeWidth: highlighted ? 2.8 : 1.6,
+      strokeDasharray: ["inactive", "unknown", "restricted"].includes(state)
+        ? "7 5"
+        : undefined,
+      opacity: edgeOpacity(state, selectedRole),
+    },
+  };
+}
+function accessEdges(
+  memberships: Memberships,
+  grouped: Map<string, GrantGroup>,
+  marks: PathMarks,
+  selectedRole: DatabaseRole | undefined,
+) {
+  const edges: AccessEdge[] = [],
+    seen = new Set<string>();
+  for (const membership of memberships) {
+    const id = membershipKey(membership.memberId, membership.roleId);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    edges.push(
+      accessEdge(
+        id,
+        accessRoleNodeId(membership.memberId),
+        accessRoleNodeId(membership.roleId),
+        "Member of",
+        marks,
+        selectedRole,
+      ),
+    );
+  }
+  for (const [id, entry] of grouped) {
+    const label = [
+      ...new Set(
+        entry.grants.map(
+          (grant) =>
+            grant.privilege + (grant.grantable ? " (grant option)" : ""),
+        ),
+      ),
+    ]
+      .sort(compareGraphKeys)
+      .join(", ");
+    edges.push(
+      accessEdge(id, entry.source, entry.target, label, marks, selectedRole),
+    );
+  }
+  return edges;
+}
+function focusedAccessModel(
+  nodes: AccessNode[],
+  edges: AccessEdge[],
+  selectedRole: DatabaseRole | undefined,
+) {
+  const retainedEdges = selectedRole
+    ? edges.filter((edge) => edge.data?.pathState !== "normal")
+    : [];
+  const retainedIds = new Set(
+    retainedEdges.flatMap((edge) => [edge.source, edge.target]),
+  );
+  if (selectedRole) retainedIds.add(accessRoleNodeId(selectedRole.id));
+  return {
+    nodes: nodes.filter((node) => retainedIds.has(node.id)),
+    edges: retainedEdges,
+  };
+}
+function layoutAccessNodes(nodes: AccessNode[], edges: AccessEdge[]) {
+  const layout = new dagre.graphlib.Graph({ multigraph: true });
+  layout.setGraph({
+    rankdir: "LR",
+    nodesep: 100,
+    ranksep: 260,
+    marginx: 50,
+    marginy: 50,
+  });
+  layout.setDefaultEdgeLabel(() => ({}));
+  for (const node of nodes)
+    layout.setNode(node.id, { width: ACCESS_WIDTH, height: ACCESS_HEIGHT });
+  for (const edge of edges)
+    layout.setEdge(edge.source, edge.target, {}, edge.id);
+  dagre.layout(layout);
+  for (const node of nodes) {
+    const point = layout.node(node.id);
+    node.position = {
+      x: point.x - ACCESS_WIDTH / 2,
+      y: point.y - ACCESS_HEIGHT / 2,
+    };
+  }
+}
+function accessRoleContext(
+  graph: DatabaseGraph,
+  selectedRole: DatabaseRole | undefined,
+) {
+  if (!selectedRole) return "Select a user to trace inherited access";
+  if (graph.connection.adapter !== "mysql")
+    return "Declared grants through immediately usable PostgreSQL roles · ownership, superuser and row policies still apply";
+  if (selectedRole.id === graph.access.effectiveRoleId)
+    return "Current connected session";
+  if (selectedRole.isRole && selectedRole.canLogin !== true)
+    return "Role contents";
+  return "Login defaults · not another live session";
+}
+function accessContext(
+  graph: DatabaseGraph,
+  selectedRole: DatabaseRole | undefined,
+  focus?: Focus,
+) {
+  const context = accessRoleContext(graph, selectedRole);
+  if (!focus) return context;
+  if (!selectedRole)
+    return "Select a user in the tree to show their access paths";
+  return `Paths for ${selectedRole.name}${focus.activeOnly ? " · Active paths only" : ""} · ${context}`;
+}
 export function accessCanvasModel(
   graph: DatabaseGraph,
   selection: Selection,
   schema = "",
-  focus?: { userId: string; activeOnly?: boolean },
+  focus?: Focus,
 ): AccessModel {
-  const selectedRole = focus
-    ? graph.access.roles.find(
-        (role) => role.id === focus.userId && isDatabaseUser(role),
-      )
-    : selection.kind === "role"
-      ? graph.access.roles.find((role) => role.id === selection.roleId)
-      : undefined;
-  const roleIds = new Set(
-    graph.access.roles
-      .filter(
-        (role) =>
-          (isDatabaseUser(role) && graph.provider.capabilities.users) ||
-          (isDatabaseRole(role) && graph.provider.capabilities.roles),
-      )
-      .map((role) => role.id),
+  const selectedRole = selectedAccessRole(graph, selection, focus);
+  const roles = graph.access.roles.filter(
+    (role) =>
+      (isDatabaseUser(role) && graph.provider.capabilities.users) ||
+      (isDatabaseRole(role) && graph.provider.capabilities.roles),
   );
+  const roleIds = new Set(roles.map((role) => role.id));
   const objects = graph.provider.capabilities.permissions
     ? graph.access.objects.filter(
         (object) =>
@@ -177,274 +526,44 @@ export function accessCanvasModel(
         (edge) => roleIds.has(edge.memberId) && roleIds.has(edge.roleId),
       )
     : [];
-  const edgeStates = new Map<string, AccessPathState>(),
-    nodeStates = new Map<string, AccessPathState>();
-  const mark = (id: string, state: AccessPathState) =>
-    nodeStates.set(id, stronger(nodeStates.get(id) ?? "normal", state));
-  const grouped = new Map<
-    string,
-    { source: string; target: string; grants: PermissionGrant[] }
-  >();
-  for (const grant of visibleGrants) {
-    const source =
-        grant.granteeId === null ? publicId : accessRoleNodeId(grant.granteeId),
-      target = accessObjectNodeId(grant.objectId),
-      id = JSON.stringify(["grant", source, target]);
-    const entry = grouped.get(id) ?? { source, target, grants: [] };
-    entry.grants.push(grant);
-    grouped.set(id, entry);
-    if (!selectedRole) continue;
-    const state = grantState(graph, grant, selectedRole.id);
-    if (state === "normal") continue;
-    edgeStates.set(id, stronger(edgeStates.get(id) ?? "normal", state));
-    mark(source, state);
-    mark(target, state);
-    if (grant.granteeId) {
-      const path =
-        state === "active"
-          ? activeMembershipPath(graph, selectedRole.id, grant.granteeId)
-          : membershipPath(graph, selectedRole.id, grant.granteeId);
-      if (path)
-        for (let i = 1; i < path.length; i++) {
-          const from = path[i - 1],
-            to = path[i];
-          if (from && to) {
-            const key = membershipKey(from, to);
-            edgeStates.set(
-              key,
-              stronger(edgeStates.get(key) ?? "normal", state),
-            );
-            mark(accessRoleNodeId(from), state);
-            mark(accessRoleNodeId(to), state);
-          }
-        }
-    }
-  }
+  const grouped = groupedAccessGrants(visibleGrants),
+    marks = traceAccessPaths(graph, grouped, selectedRole);
   const activeSelection = selectionKey(selection);
-  const nodes: AccessNode[] = graph.access.roles
-    .filter((role) => roleIds.has(role.id))
-    .map((role) => {
-      const id = accessRoleNodeId(role.id),
-        isRole = isDatabaseRole(role),
-        isUser = isDatabaseUser(role);
-      return {
-        id,
-        type: "access",
-        ariaLabel: (isRole ? "Role: " : "User: ") + role.name,
-        position: { x: 0, y: 0 },
-        width: ACCESS_WIDTH,
-        height: ACCESS_HEIGHT,
-        selected:
-          activeSelection === selectionKey({ kind: "role", roleId: role.id }),
-        data: {
-          label: role.name,
-          kind: isRole && isUser ? "User and role" : isRole ? "Role" : "User",
-          icon: isRole ? "role" : "user",
-          selection: { kind: "role", roleId: role.id },
-          summary: [
-            role.accountLocked === true
-              ? "Account locked"
-              : isRole
-                ? "Role membership"
-                : "Database account",
-            `${memberships.filter((edge) => edge.memberId === role.id).length} memberships · ${visibleGrants.filter((grant) => grant.granteeId === role.id).length} declared grants`,
-          ],
-          pathState: nodeStates.get(id) ?? "normal",
-          dimmed:
-            !!selectedRole &&
-            role.id !== selectedRole.id &&
-            !nodeStates.has(id),
-          key: JSON.stringify(["principal", role.name]),
-        },
-      };
-    });
+  const nodes = roles.map((role) =>
+    roleAccessNode(
+      role,
+      memberships,
+      visibleGrants,
+      activeSelection,
+      marks,
+      selectedRole,
+    ),
+  );
   if (visibleGrants.some((grant) => grant.granteeId === null))
-    nodes.push({
-      id: publicId,
-      type: "access",
-      position: { x: 0, y: 0 },
-      width: ACCESS_WIDTH,
-      height: ACCESS_HEIGHT,
-      data: {
-        label: "PUBLIC",
-        kind: "All accounts",
-        icon: "role",
-        selection: { kind: "permissions" },
-        summary: [
-          "Implicit public grants",
-          "Applies without explicit membership",
-        ],
-        pathState: nodeStates.get(publicId) ?? "normal",
-        dimmed: !!selectedRole && !nodeStates.has(publicId),
-        key: publicId,
-      },
-    });
-  for (const object of objects) {
-    const id = accessObjectNodeId(object.id),
-      privileges = [
-        ...new Set(
-          visibleGrants
-            .filter((grant) => grant.objectId === object.id)
-            .map((grant) => grant.privilege),
-        ),
-      ].sort();
-    nodes.push({
-      id,
-      type: "access",
-      position: { x: 0, y: 0 },
-      width: ACCESS_WIDTH,
-      height: ACCESS_HEIGHT,
-      selected:
-        activeSelection ===
-        selectionKey({ kind: "permission", objectId: object.id }),
-      data: {
-        label: object.name,
-        kind: object.kind + " permissions",
-        icon: "permission",
-        selection: { kind: "permission", objectId: object.id },
-        summary: [
-          privileges.length
-            ? privileges.join(", ")
-            : "No explicit grants in visible metadata",
-          object.kind === "server" &&
-          graph.access.mysqlAnalysis?.restrictions.length
-            ? "Global grants can have database exceptions"
-            : "Select for permission properties",
-        ],
-        pathState: nodeStates.get(id) ?? "normal",
-        dimmed: !!selectedRole && !nodeStates.has(id),
-        key: JSON.stringify([
-          "permission",
-          object.kind,
-          object.schema,
-          object.name,
-          object.column,
-        ]),
-      },
-    });
-  }
-  const edges: AccessEdge[] = [];
-  function edge(id: string, source: string, target: string, fullLabel: string) {
-    const privileges = fullLabel.split(", ");
-    const label =
-      privileges.length > 4
-        ? privileges.slice(0, 3).join(", ") +
-          ` · ${privileges.length - 3} more privileges`
-        : fullLabel;
-    const state = edgeStates.get(id) ?? "normal",
-      highlighted = state === "active";
-    edges.push({
-      id,
-      source,
-      target,
-      type: "access",
-      sourceHandle: "out",
-      targetHandle: "in",
-      markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15 },
-      ariaLabel: fullLabel + " · " + state,
-      data: { label, fullLabel, pathState: state, highlighted },
-      style: {
-        stroke: highlighted
-          ? "var(--bs-primary)"
-          : state === "unknown" || state === "restricted"
-            ? "var(--bs-warning-text-emphasis)"
-            : "var(--bs-body-color)",
-        strokeWidth: highlighted ? 2.8 : 1.6,
-        strokeDasharray:
-          state === "inactive" || state === "unknown" || state === "restricted"
-            ? "7 5"
-            : undefined,
-        opacity:
-          selectedRole && state === "normal"
-            ? 0.15
-            : state === "inactive"
-              ? 0.55
-              : 1,
-      },
-    });
-  }
-  const seen = new Set<string>();
-  for (const membership of memberships) {
-    const id = membershipKey(membership.memberId, membership.roleId);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    edge(
-      id,
-      accessRoleNodeId(membership.memberId),
-      accessRoleNodeId(membership.roleId),
-      "Member of",
-    );
-  }
-  for (const [id, entry] of grouped)
-    edge(
-      id,
-      entry.source,
-      entry.target,
-      [
-        ...new Set(
-          entry.grants.map(
-            (grant) =>
-              grant.privilege + (grant.grantable ? " (grant option)" : ""),
-          ),
-        ),
-      ]
-        .sort()
-        .join(", "),
-    );
-  if (focus) {
-    const retainedEdges = selectedRole
-      ? edges.filter((edge) => edge.data?.pathState !== "normal")
-      : [];
-    const retainedIds = new Set(
-      retainedEdges.flatMap((edge) => [edge.source, edge.target]),
-    );
-    if (selectedRole) retainedIds.add(accessRoleNodeId(selectedRole.id));
-    for (let index = nodes.length - 1; index >= 0; index--)
-      if (!retainedIds.has(nodes[index]?.id ?? "")) nodes.splice(index, 1);
-    edges.splice(0, edges.length, ...retainedEdges);
-  }
-  const layout = new dagre.graphlib.Graph({ multigraph: true });
-  layout.setGraph({
-    rankdir: "LR",
-    nodesep: 100,
-    ranksep: 260,
-    marginx: 50,
-    marginy: 50,
-  });
-  layout.setDefaultEdgeLabel(() => ({}));
-  for (const node of nodes)
-    layout.setNode(node.id, { width: ACCESS_WIDTH, height: ACCESS_HEIGHT });
-  for (const item of edges)
-    layout.setEdge(item.source, item.target, {}, item.id);
-  dagre.layout(layout);
-  for (const node of nodes) {
-    const point = layout.node(node.id);
-    node.position = {
-      x: point.x - ACCESS_WIDTH / 2,
-      y: point.y - ACCESS_HEIGHT / 2,
-    };
-  }
-  const context = selectedRole
-    ? graph.connection.adapter === "mysql"
-      ? selectedRole.id === graph.access.effectiveRoleId
-        ? "Current connected session"
-        : selectedRole.isRole && selectedRole.canLogin !== true
-          ? "Role contents"
-          : "Login defaults · not another live session"
-      : "Declared grants through immediately usable PostgreSQL roles · ownership, superuser and row policies still apply"
-    : "Select a user to trace inherited access";
+    nodes.push(publicAccessNode(marks, selectedRole));
+  nodes.push(
+    ...objects.map((object) =>
+      objectAccessNode(
+        graph,
+        object,
+        visibleGrants,
+        activeSelection,
+        marks,
+        selectedRole,
+      ),
+    ),
+  );
+  const edges = accessEdges(memberships, grouped, marks, selectedRole);
+  const model = focus
+    ? focusedAccessModel(nodes, edges, selectedRole)
+    : { nodes, edges };
+  layoutAccessNodes(model.nodes, model.edges);
   return {
-    nodes,
-    edges,
-    context: focus
-      ? selectedRole
-        ? `Paths for ${selectedRole.name}${focus.activeOnly ? " · Active paths only" : ""} · ${context}`
-        : "Select a user in the tree to show their access paths"
-      : context,
+    ...model,
+    context: accessContext(graph, selectedRole, focus),
     limited:
-      graph.connection.adapter === "mysql"
-        ? !graph.access.mysqlAnalysis?.grantsComplete
-        : false,
+      graph.connection.adapter === "mysql" &&
+      !graph.access.mysqlAnalysis?.grantsComplete,
   };
 }
 export function routeAccessEdges(

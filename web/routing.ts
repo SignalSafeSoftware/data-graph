@@ -105,14 +105,26 @@ function segmentCells(a: Point, b: Point): string[] {
     (_, index) => `${horizontal ? "h" : "v"}:${fixed}:${start + index}`,
   );
 }
-/** Orthogonal A* routing around inflated card bounds. Congestion discourages shared lanes. */
-export function orthogonalRoute(
+interface RoutingGrid {
+  columns: number;
+  rows: number;
+  startCell: number;
+  endCell: number;
+  point: (cell: number) => Point;
+}
+interface RoutingSearch {
+  queue: MinHeap;
+  distances: Map<number, number>;
+  parents: Map<number, number>;
+  segmentCosts: Map<string, number>;
+  congestion: Map<string, number>;
+}
+function routingGrid(
   start: Point,
   end: Point,
   obstacles: Obstacle[],
   lane: number,
-  congestion: Map<string, number> = new Map(),
-): Point[] {
+): RoutingGrid {
   const offset = routeOffset(lane);
   const xs = [
     ...new Set([
@@ -129,82 +141,90 @@ export function orthogonalRoute(
     ]),
   ].sort((a, b) => a - b);
   const columns = xs.length;
-  const startCell = ys.indexOf(start.y) * columns + xs.indexOf(start.x),
-    endCell = ys.indexOf(end.y) * columns + xs.indexOf(end.x);
-  const point = (cell: number): Point => ({
-    x: xs[cell % columns] ?? 0,
-    y: ys[Math.floor(cell / columns)] ?? 0,
-  });
-  const queue = new MinHeap();
-  const distances = new Map<number, number>();
-  const parents = new Map<number, number>();
-  const initial = startCell * 2;
-  distances.set(initial, 0);
-  queue.push({
-    state: initial,
-    cost: 0,
-    estimate: Math.abs(start.x - end.x) + Math.abs(start.y - end.y),
-  });
-  const segmentCosts = new Map<string, number>();
-  let final: number | undefined;
-  while (true) {
-    const entry = queue.pop();
-    if (!entry) break;
-    if (entry.cost !== distances.get(entry.state)) continue;
-    const cell = Math.floor(entry.state / 2),
-      axis = entry.state % 2,
-      a = point(cell);
-    if (cell === endCell) {
-      final = entry.state;
-      break;
-    }
-    const ix = cell % columns,
-      iy = Math.floor(cell / columns);
-    const neighbors = [
-      ...(ix > 0 ? [cell - 1] : []),
-      ...(ix + 1 < columns ? [cell + 1] : []),
-      ...(iy > 0 ? [cell - columns] : []),
-      ...(iy + 1 < ys.length ? [cell + columns] : []),
-    ];
-    for (const next of neighbors) {
-      const b = point(next);
-      if (obstacles.some((box) => crossesObstacle(a, b, box, CLEARANCE)))
-        continue;
-      const direction = a.y === b.y ? 0 : 1;
-      const state = next * 2 + direction;
-      const segmentKey = cell < next ? `${cell}:${next}` : `${next}:${cell}`;
-      let sharedCost = segmentCosts.get(segmentKey);
-      if (sharedCost === undefined) {
-        sharedCost = segmentCells(a, b).reduce(
-          (sum, key) => sum + (congestion.get(key) ?? 0) * CONGESTION_CELL * 8,
-          0,
-        );
-        segmentCosts.set(segmentKey, sharedCost);
-      }
-      const cost =
-        entry.cost +
-        Math.abs(a.x - b.x) +
-        Math.abs(a.y - b.y) +
-        (axis === direction ? 0 : TURN_COST) +
-        sharedCost;
-      if (cost >= (distances.get(state) ?? Infinity)) continue;
-      distances.set(state, cost);
-      parents.set(state, entry.state);
-      queue.push({
-        state,
-        cost,
-        estimate: cost + Math.abs(b.x - end.x) + Math.abs(b.y - end.y),
-      });
-    }
+  return {
+    columns,
+    rows: ys.length,
+    startCell: ys.indexOf(start.y) * columns + xs.indexOf(start.x),
+    endCell: ys.indexOf(end.y) * columns + xs.indexOf(end.x),
+    point: (cell) => ({
+      x: xs[cell % columns] ?? 0,
+      y: ys[Math.floor(cell / columns)] ?? 0,
+    }),
+  };
+}
+function adjacentCells(cell: number, grid: RoutingGrid): number[] {
+  const ix = cell % grid.columns,
+    iy = Math.floor(cell / grid.columns);
+  return [
+    ...(ix > 0 ? [cell - 1] : []),
+    ...(ix + 1 < grid.columns ? [cell + 1] : []),
+    ...(iy > 0 ? [cell - grid.columns] : []),
+    ...(iy + 1 < grid.rows ? [cell + grid.columns] : []),
+  ];
+}
+function sharedSegmentCost(
+  cell: number,
+  next: number,
+  a: Point,
+  b: Point,
+  search: RoutingSearch,
+): number {
+  const key = cell < next ? `${cell}:${next}` : `${next}:${cell}`;
+  const cached = search.segmentCosts.get(key);
+  if (cached !== undefined) return cached;
+  const cost = segmentCells(a, b).reduce(
+    (sum, key) => sum + (search.congestion.get(key) ?? 0) * CONGESTION_CELL * 8,
+    0,
+  );
+  search.segmentCosts.set(key, cost);
+  return cost;
+}
+function visitNeighbors(
+  entry: QueueItem,
+  grid: RoutingGrid,
+  obstacles: Obstacle[],
+  search: RoutingSearch,
+) {
+  const cell = Math.floor(entry.state / 2),
+    axis = entry.state % 2,
+    a = grid.point(cell),
+    end = grid.point(grid.endCell);
+  for (const next of adjacentCells(cell, grid)) {
+    const b = grid.point(next);
+    if (obstacles.some((box) => crossesObstacle(a, b, box, CLEARANCE)))
+      continue;
+    const direction = a.y === b.y ? 0 : 1;
+    const state = next * 2 + direction;
+    const cost =
+      entry.cost +
+      Math.abs(a.x - b.x) +
+      Math.abs(a.y - b.y) +
+      (axis === direction ? 0 : TURN_COST) +
+      sharedSegmentCost(cell, next, a, b, search);
+    if (cost >= (search.distances.get(state) ?? Infinity)) continue;
+    search.distances.set(state, cost);
+    search.parents.set(state, entry.state);
+    search.queue.push({
+      state,
+      cost,
+      estimate: cost + Math.abs(b.x - end.x) + Math.abs(b.y - end.y),
+    });
   }
-  if (final === undefined) return [];
+}
+function traceRoute(
+  final: number,
+  parents: Map<number, number>,
+  point: RoutingGrid["point"],
+): Point[] {
   const points: Point[] = [];
   let state: number | undefined = final;
   while (state !== undefined) {
     points.push(point(Math.floor(state / 2)));
     state = parents.get(state);
   }
-  points.reverse();
+  return points.reverse();
+}
+function recordCongestion(points: Point[], congestion: Map<string, number>) {
   for (let index = 1; index < points.length; index++) {
     const a = points[index - 1],
       b = points[index];
@@ -212,6 +232,8 @@ export function orthogonalRoute(
     for (const key of segmentCells(a, b))
       congestion.set(key, (congestion.get(key) ?? 0) + 1);
   }
+}
+function simplifyRoute(points: Point[]): Point[] {
   return points.filter((p, index) => {
     const a = points[index - 1],
       b = points[index + 1];
@@ -222,106 +244,197 @@ export function orthogonalRoute(
     );
   });
 }
+/** Orthogonal A* routing around inflated card bounds. Congestion discourages shared lanes. */
+export function orthogonalRoute(
+  start: Point,
+  end: Point,
+  obstacles: Obstacle[],
+  lane: number,
+  congestion: Map<string, number> = new Map(),
+): Point[] {
+  const grid = routingGrid(start, end, obstacles, lane);
+  const initial = grid.startCell * 2;
+  const search: RoutingSearch = {
+    queue: new MinHeap(),
+    distances: new Map([[initial, 0]]),
+    parents: new Map(),
+    segmentCosts: new Map(),
+    congestion,
+  };
+  search.queue.push({
+    state: initial,
+    cost: 0,
+    estimate: Math.abs(start.x - end.x) + Math.abs(start.y - end.y),
+  });
+  let final: number | undefined;
+  while (true) {
+    const entry = search.queue.pop();
+    if (!entry) break;
+    if (entry.cost !== search.distances.get(entry.state)) continue;
+    if (Math.floor(entry.state / 2) === grid.endCell) {
+      final = entry.state;
+      break;
+    }
+    visitNeighbors(entry, grid, obstacles, search);
+  }
+  if (final === undefined) return [];
+  const points = traceRoute(final, search.parents, grid.point);
+  recordCongestion(points, congestion);
+  return simplifyRoute(points);
+}
+interface RouteSegment {
+  a: Point;
+  b: Point;
+  length: number;
+}
+function routeSegments(points: Point[]): RouteSegment[] {
+  const simplified = simplifyRoute(points);
+  return simplified
+    .slice(1)
+    .flatMap((b, index) => {
+      const a = simplified[index];
+      return a
+        ? [{ a, b, length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y) }]
+        : [];
+    })
+    .sort((a, b) => b.length - a.length);
+}
+function labelBox({ x, y }: Point, width: number, height: number): Obstacle {
+  return { x: x - width / 2, y: y - height / 2, width, height };
+}
+function overlapsLabel(box: Obstacle, blocked: Obstacle[]): boolean {
+  return blocked.some(
+    (other) =>
+      box.x < other.x + other.width + 6 &&
+      box.x + box.width > other.x - 6 &&
+      box.y < other.y + other.height + 6 &&
+      box.y + box.height > other.y - 6,
+  );
+}
+function axisBoundaries(
+  box: Obstacle,
+  vertical: boolean,
+  width: number,
+  height: number,
+): number[] {
+  return vertical
+    ? [box.y - height / 2 - 10, box.y + box.height + height / 2 + 10]
+    : [box.x - width / 2 - 10, box.x + box.width + width / 2 + 10];
+}
+function axisPosition(a: Point, vertical: boolean, value: number): Point {
+  return vertical ? { x: a.x, y: value } : { x: value, y: a.y };
+}
+function segmentPositions(
+  { a, b }: RouteSegment,
+  width: number,
+  height: number,
+  blocked: Obstacle[],
+): Point[] {
+  const vertical = a.x === b.x;
+  const start = vertical ? a.y : a.x,
+    end = vertical ? b.y : b.x;
+  const positions = [0.5, 0.3, 0.7].map((fraction) => ({
+    x: a.x + (b.x - a.x) * fraction,
+    y: a.y + (b.y - a.y) * fraction,
+  }));
+  for (const box of blocked)
+    for (const value of axisBoundaries(box, vertical, width, height))
+      if (value > Math.min(start, end) && value < Math.max(start, end))
+        positions.push(axisPosition(a, vertical, value));
+  return positions;
+}
+function directLabel(
+  segments: RouteSegment[],
+  width: number,
+  height: number,
+  obstacles: Obstacle[],
+  occupied: Obstacle[],
+): RouteLabel | undefined {
+  const blocked = [...obstacles, ...occupied];
+  for (const segment of segments) {
+    if (segment.length < 1) continue;
+    for (const point of segmentPositions(segment, width, height, blocked)) {
+      const box = labelBox(point, width, height);
+      if (overlapsLabel(box, blocked)) continue;
+      occupied.push(box);
+      return { ...point, width, height };
+    }
+  }
+  return undefined;
+}
+function calloutPosition(
+  anchor: Point,
+  vertical: boolean,
+  width: number,
+  height: number,
+  step: number,
+  sign: number,
+): Point {
+  return {
+    x: anchor.x + (vertical ? sign * (width + 12) * step : 0),
+    y: anchor.y + (vertical ? 0 : sign * (height + 12) * step),
+  };
+}
+function calloutLabel(
+  segments: RouteSegment[],
+  width: number,
+  height: number,
+  obstacles: Obstacle[],
+  occupied: Obstacle[],
+): RouteLabel | undefined {
+  const blocked = [...obstacles, ...occupied];
+  for (let step = 1; step <= 8; step++)
+    for (const { a, b } of segments) {
+      const anchor = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      for (const sign of [-1, 1]) {
+        const point = calloutPosition(
+          anchor,
+          a.x === b.x,
+          width,
+          height,
+          step,
+          sign,
+        );
+        const box = labelBox(point, width, height);
+        if (overlapsLabel(box, blocked)) continue;
+        if (obstacles.some((other) => crossesObstacle(anchor, point, other, 6)))
+          continue;
+        occupied.push(box);
+        return { ...point, width, height, anchor };
+      }
+    }
+  return undefined;
+}
 export function routeLabel(
   points: Point[],
   obstacles: Obstacle[],
   occupied: Obstacle[],
   text = "Relationship",
 ): RouteLabel | undefined {
-  points = points.filter((point, index) => {
-    const before = points[index - 1],
-      after = points[index + 1];
-    return (
-      !before ||
-      !after ||
-      !(
-        (before.x === point.x && point.x === after.x) ||
-        (before.y === point.y && point.y === after.y)
-      )
-    );
-  });
-  const segments = points
-    .slice(1)
-    .flatMap((b, index) => {
-      const a = points[index];
-      return a
-        ? [{ a, b, length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y) }]
-        : [];
-    })
-    .sort((a, b) => b.length - a.length);
+  const segments = routeSegments(points);
   const shared = getEdgeLabelSize(undefined, text);
+  const widths = [shared.width, 120, 96];
   // Narrow channels use the shared estimate scaled conservatively for extra wrapping.
-  for (const width of [shared.width, 120, 96]) {
-    const height = Math.ceil((shared.height * shared.width) / width);
-    for (const { a, b, length } of segments) {
-      if (length < 1) continue;
-      const vertical = a.x === b.x;
-      const positions = [0.5, 0.3, 0.7].map((fraction) => ({
-        x: a.x + (b.x - a.x) * fraction,
-        y: a.y + (b.y - a.y) * fraction,
-      }));
-      for (const box of [...obstacles, ...occupied]) {
-        const bounds = vertical
-          ? [box.y - height / 2 - 10, box.y + box.height + height / 2 + 10]
-          : [box.x - width / 2 - 10, box.x + box.width + width / 2 + 10];
-        for (const value of bounds)
-          if (
-            value > Math.min(vertical ? a.y : a.x, vertical ? b.y : b.x) &&
-            value < Math.max(vertical ? a.y : a.x, vertical ? b.y : b.x)
-          )
-            positions.push(
-              vertical ? { x: a.x, y: value } : { x: value, y: a.y },
-            );
-      }
-      for (const { x, y } of positions) {
-        const box = { x: x - width / 2, y: y - height / 2, width, height };
-        if (
-          [...obstacles, ...occupied].some(
-            (other) =>
-              box.x < other.x + other.width + 6 &&
-              box.x + box.width > other.x - 6 &&
-              box.y < other.y + other.height + 6 &&
-              box.y + box.height > other.y - 6,
-          )
-        )
-          continue;
-        occupied.push(box);
-        return { x, y, width, height };
-      }
-    }
+  for (const width of widths) {
+    const label = directLabel(
+      segments,
+      width,
+      Math.ceil((shared.height * shared.width) / width),
+      obstacles,
+      occupied,
+    );
+    if (label) return label;
   }
   // Keep crowded relationship names visible in a free callout beside their segment.
-  for (const width of [shared.width, 120, 96]) {
-    const height = Math.ceil((shared.height * shared.width) / width);
-    for (let step = 1; step <= 8; step++) {
-      for (const { a, b } of segments) {
-        const vertical = a.x === b.x;
-        const anchor = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        for (const sign of [-1, 1]) {
-          const x = anchor.x + (vertical ? sign * (width + 12) * step : 0);
-          const y = anchor.y + (vertical ? 0 : sign * (height + 12) * step);
-          const box = { x: x - width / 2, y: y - height / 2, width, height };
-          if (
-            [...obstacles, ...occupied].some(
-              (other) =>
-                box.x < other.x + other.width + 6 &&
-                box.x + box.width > other.x - 6 &&
-                box.y < other.y + other.height + 6 &&
-                box.y + box.height > other.y - 6,
-            )
-          )
-            continue;
-          if (
-            obstacles.some((other) =>
-              crossesObstacle(anchor, { x, y }, other, 6),
-            )
-          )
-            continue;
-          occupied.push(box);
-          return { x, y, width, height, anchor };
-        }
-      }
-    }
+  for (const width of widths) {
+    const label = calloutLabel(
+      segments,
+      width,
+      Math.ceil((shared.height * shared.width) / width),
+      obstacles,
+      occupied,
+    );
+    if (label) return label;
   }
   return undefined;
 }
@@ -338,13 +451,12 @@ export function routingPort(
       (box) =>
         point.y > box.y - CLEARANCE && point.y < box.y + box.height + CLEARANCE,
     )
-    .flatMap((box) =>
-      side === "right" && box.x > point.x
-        ? [box.x - point.x]
-        : side === "left" && box.x + box.width < point.x
-          ? [point.x - box.x - box.width]
-          : [],
-    );
+    .flatMap((box) => {
+      if (side === "right" && box.x > point.x) return [box.x - point.x];
+      if (side === "left" && box.x + box.width < point.x)
+        return [point.x - box.x - box.width];
+      return [];
+    });
   const available = Math.min(Infinity, ...gaps) / 3;
   const offset = Math.max(
     CLEARANCE + 1,

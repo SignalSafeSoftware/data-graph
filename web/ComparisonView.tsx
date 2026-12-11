@@ -10,11 +10,11 @@ export function ComparisonView({
   graph,
   library,
   update,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   library: Library;
   update: (change: (library: Library) => Library) => boolean;
-}) {
+}>) {
   const [name, setName] = useState(""),
     [baseline, setBaseline] = useState(""),
     [database, setDatabase] = useState(""),
@@ -74,7 +74,7 @@ export function ComparisonView({
       </p>
       <div className="tool-form">
         <label>
-          Snapshot name
+          <span>Snapshot name</span>
           <input
             className="form-control form-control-sm"
             value={name}
@@ -113,7 +113,7 @@ export function ComparisonView({
           Download snapshot
         </button>
         <label>
-          Import snapshot
+          <span>Import snapshot</span>
           <input
             className="form-control form-control-sm"
             type="file"
@@ -127,7 +127,7 @@ export function ComparisonView({
       </div>
       <div className="tool-form mt-3">
         <label>
-          Baseline
+          <span>Baseline</span>
           <select
             className="form-select form-select-sm"
             value={baseline}
@@ -143,7 +143,7 @@ export function ComparisonView({
         </label>
         {!baseline && (
           <label>
-            Baseline database
+            <span>Baseline database</span>
             <input
               className="form-control form-control-sm"
               value={database}
@@ -167,12 +167,12 @@ export function ComparisonView({
       )}
       {result && (
         <>
-          <p role="status">
+          <output className="d-block mb-3">
             {baselineName} → {graph.connection.database}: {result.length}{" "}
             differences.
-          </p>
+          </output>
           <label>
-            Change type
+            <span>Change type</span>
             <select
               className="form-select form-select-sm"
               value={filter}

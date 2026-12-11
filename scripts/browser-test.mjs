@@ -311,12 +311,14 @@ try {
   assert.equal((await downloaded).suggestedFilename(), "database-schema.json");
   await tableItem("customers").click();
   await columnItem("email").click();
-  for (const icon of await page
-    .locator(".react-flow__controls-button svg")
-    .all()) {
-    const bounds = await icon.boundingBox();
-    assert.ok(bounds && bounds.width > 0 && bounds.height > 0);
-  }
+  await Promise.all(
+    (await page.locator(".react-flow__controls-button svg").all()).map(
+      async (icon) => {
+        const bounds = await icon.boundingBox();
+        assert.ok(bounds && bounds.width > 0 && bounds.height > 0);
+      },
+    ),
+  );
   await settleCanvas();
   const treeColumn = tree
     .getByRole("treeitem")
@@ -325,19 +327,23 @@ try {
     name: "customers.email",
     exact: true,
   });
-  for (const selector of [null, ".schema-icon"]) {
-    const treeElement = selector ? treeColumn.locator(selector) : treeColumn;
-    const canvasElement = selector
-      ? canvasColumn.locator(selector)
-      : canvasColumn;
-    assert.equal(
-      await treeElement.evaluate((element) => getComputedStyle(element).color),
-      await canvasElement.evaluate(
-        (element) => getComputedStyle(element).color,
-      ),
-      "Tree and canvas use the same foreground color",
-    );
-  }
+  await Promise.all(
+    [null, ".schema-icon"].map(async (selector) => {
+      const treeElement = selector ? treeColumn.locator(selector) : treeColumn;
+      const canvasElement = selector
+        ? canvasColumn.locator(selector)
+        : canvasColumn;
+      assert.equal(
+        await treeElement.evaluate(
+          (element) => getComputedStyle(element).color,
+        ),
+        await canvasElement.evaluate(
+          (element) => getComputedStyle(element).color,
+        ),
+        "Tree and canvas use the same foreground color",
+      );
+    }),
+  );
   assert.equal(
     await treeColumn.evaluate(
       (element) => getComputedStyle(element).backgroundColor,

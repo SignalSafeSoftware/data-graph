@@ -25,7 +25,7 @@ export function ExplorerTools({
   identity,
   state,
   onLoad,
-}: {
+}: Readonly<{
   tool: Tool;
   onTool: (tool: Tool) => void;
   graph: DatabaseGraph;
@@ -36,11 +36,11 @@ export function ExplorerTools({
   identity: string;
   state: WorkspaceState;
   onLoad: (state: WorkspaceState) => void;
-}) {
+}>) {
   return (
     <div className="explorer-tools">
       <label className="tool-switch">
-        Tool
+        <span>Tool</span>
         <select
           className="form-select form-select-sm"
           value={tool}

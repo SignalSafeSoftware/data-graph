@@ -11,14 +11,14 @@ export function SettingsView({
   active,
   defaultGroups,
   onGrouping,
-}: {
+}: Readonly<{
   grouping: Grouping;
   graph: DatabaseGraph;
   queryClient: QueryClient;
   active: boolean;
   defaultGroups: Grouping;
   onGrouping: (value: Grouping) => boolean;
-}) {
+}>) {
   const scope = useMemo(
     () => connectionTableScope(graph.connection),
     [graph.connection],
@@ -36,7 +36,7 @@ export function SettingsView({
     </div>
   );
 }
-export function SourceView({ graph }: { graph: DatabaseGraph }) {
+export function SourceView({ graph }: Readonly<{ graph: DatabaseGraph }>) {
   return (
     <section className="source-view" aria-label="Schema source">
       <header>

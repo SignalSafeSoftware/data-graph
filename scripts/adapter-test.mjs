@@ -1,3 +1,4 @@
+import { testCommand, npmCliPath } from "./testCommands.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, chmod, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,32 +7,30 @@ import { randomUUID } from "node:crypto";
 import { createConnection } from "mysql2/promise";
 const suffix = randomUUID().slice(0, 8);
 const password = "disposable-" + randomUUID();
+const dockerExecutable = testCommand("docker");
 const docker = (...args) =>
-  execFileSync("docker", args, {
+  execFileSync(dockerExecutable, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
 function run(script, env) {
-  const result = spawnSync("npm", ["run", script], {
+  const result = spawnSync(process.execPath, [npmCliPath, "run", script], {
     stdio: "inherit",
     env: { ...process.env, ...env },
   });
   if (result.status !== 0) throw new Error(script + " failed");
 }
-async function untilReady(check) {
-  let code = "starting";
-  for (let i = 0; i < 120; i++) {
-    try {
-      await check();
-      return;
-    } catch (error) {
-      code = error.code ?? error.name;
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
+async function untilReady(check, attempts = 120, code = "starting") {
+  if (attempts === 0)
+    throw new Error("Disposable adapter did not become ready: " + code);
+  try {
+    await check();
+  } catch (error) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return untilReady(check, attempts - 1, error.code ?? error.name);
   }
-  throw new Error("Disposable adapter did not become ready: " + code);
 }
-for (const image of ["mysql:8.4", "postgres:16-alpine", "mariadb:11.4"]) {
+async function verifyAdapter(image) {
   const name = "database-graph-adapter-" + suffix + "-" + image.split(":")[0];
   console.log("Verifying " + image);
   let tlsDirectory;
@@ -41,7 +40,7 @@ for (const image of ["mysql:8.4", "postgres:16-alpine", "mariadb:11.4"]) {
       tlsDirectory = await mkdtemp(join(tmpdir(), "graph-test-tls-"));
       await chmod(tlsDirectory, 0o755);
       execFileSync(
-        "openssl",
+        testCommand("openssl"),
         [
           "req",
           "-x509",
@@ -155,3 +154,8 @@ for (const image of ["mysql:8.4", "postgres:16-alpine", "mariadb:11.4"]) {
     if (tlsDirectory) await rm(tlsDirectory, { recursive: true, force: true });
   }
 }
+
+await ["mysql:8.4", "postgres:16-alpine", "mariadb:11.4"].reduce(
+  (previous, image) => previous.then(() => verifyAdapter(image)),
+  Promise.resolve(),
+);

@@ -32,11 +32,8 @@ export function entityLabel(graph: DatabaseGraph, id: string) {
   return object ? `${object.schema}.${object.identity}` : id;
 }
 export function selectedEntity(selection: Selection): string | null {
-  return "tableId" in selection
-    ? "relation:" + selection.tableId
-    : selection.kind === "object"
-      ? selection.objectId
-      : null;
+  if ("tableId" in selection) return "relation:" + selection.tableId;
+  return selection.kind === "object" ? selection.objectId : null;
 }
 export function selectionLabel(
   graph: DatabaseGraph,
@@ -86,17 +83,11 @@ export function dependenciesFor(
   for (let level = 1; level <= Math.min(8, Math.max(1, depth)); level++) {
     const next: string[] = [];
     for (const current of frontier)
-      for (const edge of graph.dependencies) {
-        const match =
-          direction === "references"
-            ? edge.source === current
-            : edge.target === current;
-        const other = direction === "references" ? edge.target : edge.source;
-        if (match && !visited.has(other)) {
-          visited.add(other);
-          found.set(other, { id: other, via: current, depth: level });
-          next.push(other);
-        }
+      for (const other of dependencyNeighbors(graph, current, direction)) {
+        if (visited.has(other)) continue;
+        visited.add(other);
+        found.set(other, { id: other, via: current, depth: level });
+        next.push(other);
       }
     frontier = next;
   }
@@ -126,4 +117,19 @@ export function focusTableIds(
       }
   }
   return ids;
+}
+
+function dependencyNeighbors(
+  graph: DatabaseGraph,
+  current: string,
+  direction: "references" | "dependents",
+): string[] {
+  return graph.dependencies.flatMap((edge) => {
+    const matches =
+      direction === "references"
+        ? edge.source === current
+        : edge.target === current;
+    if (!matches) return [];
+    return [direction === "references" ? edge.target : edge.source];
+  });
 }

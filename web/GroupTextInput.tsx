@@ -3,12 +3,12 @@ export function GroupTextInput({
   value,
   maxLength,
   onCommit,
-}: {
+}: Readonly<{
   label: string;
   value: string;
   maxLength: number;
   onCommit: (value: string) => void;
-}) {
+}>) {
   return (
     <input
       key={value}

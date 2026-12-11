@@ -7,13 +7,13 @@ export function CanvasGroups({
   onFocus,
   noun = "tables",
   focusedKey,
-}: {
+}: Readonly<{
   groups: GroupBounds[];
   onToggle: (key: string) => void;
   onFocus?: (group: GroupBounds) => void;
   noun?: string;
   focusedKey?: string | null;
-}) {
+}>) {
   const { zoom } = useViewport();
   const headingScale = groupCaption("", zoom).scale;
   const captionHeight = groupCaption("", zoom).height * zoom;
@@ -41,12 +41,14 @@ export function CanvasGroups({
   return (
     <ViewportPortal>
       {groups.map((group) => (
-        <section
+        <fieldset
           key={group.key}
-          role="group"
           aria-label={`${group.label} ${noun === "tables" ? "table" : noun} group`}
           className={"canvas-group" + (group.hidden ? " is-hidden" : "")}
           style={{
+            margin: 0,
+            padding: 0,
+            minWidth: 0,
             left: group.x,
             top: group.y,
             width: group.width,
@@ -103,7 +105,7 @@ export function CanvasGroups({
               />
             </button>
           </header>
-        </section>
+        </fieldset>
       ))}
     </ViewportPortal>
   );

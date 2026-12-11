@@ -66,6 +66,7 @@ button:focus-visible,
 .database-center > .editor-workspace-tabs {
   flex: none;
   flex-wrap: nowrap;
+  overflow-x: auto;
 }
 .database-center > .editor-tab-content {
   flex: 1;
@@ -217,6 +218,7 @@ button:focus-visible,
   background: var(--bs-body-bg);
 }
 .table-card {
+  position: relative;
   width: 340px;
   background: var(--bs-body-bg);
   color: var(--bs-body-color);
@@ -586,10 +588,6 @@ button:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.table-card {
-  position: relative;
-}
-
 .canvas-group {
   position: absolute;
   border: 2px solid var(--bs-border-color);
@@ -647,9 +645,6 @@ button:focus-visible,
   background: var(--graph-editor-bg);
 }
 
-.database-picker-page {
-  max-width: min(96vw, 1400px);
-}
 .database-picker-columns {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
@@ -881,9 +876,6 @@ button:focus-visible,
   background: var(--bs-primary-bg-subtle);
 }
 
-.database-center > .editor-workspace-tabs {
-  overflow-x: auto;
-}
 .database-center > .editor-workspace-tabs > .editor-tabs {
   flex-wrap: nowrap;
 }
@@ -892,6 +884,7 @@ button:focus-visible,
 }
 
 .table-tab {
+  overflow: hidden;
   padding: 1rem;
   min-width: 0;
   height: 100%;
@@ -1188,9 +1181,6 @@ tr[data-drag-over] {
 }
 
 .database-center > .database-table-panel {
-  overflow: hidden;
-}
-.table-tab {
   overflow: hidden;
 }
 .data-table-view .data-table-toolbar,

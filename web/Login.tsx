@@ -17,7 +17,7 @@ export function Login({
   busy,
   error,
   onLogin,
-}: Props) {
+}: Readonly<Props>) {
   const selectedConnection = connection;
   const [adapter, setAdapter] = useState(
     selectedConnection?.adapter ?? databaseAdapters[0].id,
@@ -29,12 +29,15 @@ export function Login({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const host = form.get("host");
+    const database = form.get("database");
+    const username = form.get("username");
     const input: LoginInput = {
       adapter: adapterSchema.parse(form.get("adapter")),
-      host: String(form.get("host")),
+      host: typeof host === "string" ? host : "",
       port: Number(form.get("port")),
-      database: String(form.get("database")),
-      username: String(form.get("username")),
+      database: typeof database === "string" ? database : "",
+      username: typeof username === "string" ? username : "",
       password,
       tls: form.get("tls") === "verify-full" ? "verify-full" : "disable",
     };
@@ -105,7 +108,7 @@ export function Login({
           <p>Use your database credentials to explore its structure.</p>
           <fieldset key={JSON.stringify(selectedConnection)} disabled={busy}>
             <label>
-              Adapter
+              <span>Adapter</span>
               <select
                 name="adapter"
                 value={adapter}
@@ -127,7 +130,7 @@ export function Login({
             </label>
             <div className="form-row">
               <label className="host-field">
-                Server
+                <span>Server</span>
                 <input
                   name="host"
                   defaultValue={selectedConnection?.host ?? defaultServer}
@@ -138,7 +141,7 @@ export function Login({
                 />
               </label>
               <label>
-                Port
+                <span>Port</span>
                 <input
                   name="port"
                   type="number"
@@ -151,7 +154,7 @@ export function Login({
               </label>
             </div>
             <label>
-              Database
+              <span>Database</span>
               <input
                 name="database"
                 defaultValue={selectedConnection?.database}
@@ -161,7 +164,7 @@ export function Login({
               />
             </label>
             <label>
-              Username
+              <span>Username</span>
               <input
                 name="username"
                 defaultValue={selectedConnection?.username}
@@ -172,7 +175,7 @@ export function Login({
               />
             </label>
             <label>
-              Password
+              <span>Password</span>
               <input
                 name="password"
                 type="password"
@@ -185,7 +188,7 @@ export function Login({
               />
             </label>
             <label>
-              Connection security
+              <span>Connection security</span>
               <select
                 name="tls"
                 defaultValue={selectedConnection?.tls ?? "disable"}

@@ -1,4 +1,5 @@
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { PDFPage, PDFFont, RGB } from "pdf-lib";
+import type { DatabaseGraph, Table } from "../shared/contracts.js";
 import type { TableNode, Relationship, GroupBounds } from "./graph.js";
 import { TABLE_WIDTH, tableHeight } from "./graph.js";
 export interface DiagramScene {
@@ -128,10 +129,12 @@ export function diagramSvg(scene: DiagramScene): string {
     );
   for (const edge of scene.edges) {
     const route = edgePoints(scene, edge);
-    if (route?.length)
+    if (route?.length) {
+      const points = route.map((point) => point.x + "," + point.y).join(" ");
       parts.push(
-        `<polyline points="${route.map((point) => `${point.x},${point.y}`).join(" ")}" fill="none" stroke="#667788" stroke-width="1.5"/>`,
+        `<polyline points="${points}" fill="none" stroke="#667788" stroke-width="1.5"/>`,
       );
+    }
     const label = edge.data?.label;
     if (label)
       parts.push(
@@ -160,6 +163,127 @@ export function diagramSvg(scene: DiagramScene): string {
     });
   }
   return parts.join("") + "</g></svg>";
+}
+interface PdfPageDrawing {
+  page: PDFPage;
+  font: PDFFont;
+  rgb: (red: number, green: number, blue: number) => RGB;
+  scale: number;
+  px: (x: number) => number;
+  py: (y: number) => number;
+  safe: (text: string) => string;
+  viewport: { x: number; y: number; width: number; height: number };
+}
+function drawPdfGroups(scene: DiagramScene, drawing: Readonly<PdfPageDrawing>) {
+  const { page, font, rgb, scale, px, py, safe } = drawing;
+  for (const group of scene.groups) {
+    page.drawRectangle({
+      x: px(group.x),
+      y: py(group.y + group.height),
+      width: group.width * scale,
+      height: group.height * scale,
+      borderColor: rgb(0.5, 0.57, 0.62),
+      borderWidth: 0.8,
+    });
+    page.drawText(safe(group.label), {
+      x: px(group.x + 8),
+      y: py(group.y + 20),
+      size: 12,
+      font,
+    });
+  }
+}
+function drawPdfRelationships(
+  scene: DiagramScene,
+  drawing: Readonly<PdfPageDrawing>,
+) {
+  const { page, font, rgb, scale, px, py, safe } = drawing;
+  for (const edge of scene.edges) {
+    const route = edgePoints(scene, edge);
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1],
+        b = route[i];
+      if (a && b)
+        page.drawLine({
+          start: { x: px(a.x), y: py(a.y) },
+          end: { x: px(b.x), y: py(b.y) },
+          thickness: 0.6,
+          color: rgb(0.45, 0.5, 0.55),
+        });
+    }
+  }
+  for (const edge of scene.edges) {
+    const label = edge.data?.label;
+    if (!label) continue;
+    page.drawRectangle({
+      x: px(label.x - label.width / 2),
+      y: py(label.y + label.height / 2),
+      width: label.width * scale,
+      height: label.height * scale,
+      color: rgb(1, 1, 1),
+    });
+    labelLines(edge.data?.foreignKey.name ?? "", label.width - 12).forEach(
+      (line, index) =>
+        page.drawText(safe(line), {
+          x: px(label.x - label.width / 2 + 6),
+          y: py(label.y - label.height / 2 + 12 + index * 12),
+          size: 7,
+          font,
+        }),
+    );
+  }
+}
+function drawPdfTables(scene: DiagramScene, drawing: Readonly<PdfPageDrawing>) {
+  const { page, font, rgb, scale, px, py, safe, viewport } = drawing;
+  const { x: originX, y: originY, width: tileW, height: tileH } = viewport;
+  for (const node of scene.nodes.filter((item) => !item.hidden)) {
+    const { x, y } = node.position,
+      h = tableHeight(node.data.table);
+    if (
+      x + TABLE_WIDTH < originX ||
+      x > originX + tileW ||
+      y + h < originY ||
+      y > originY + tileH
+    )
+      continue;
+    page.drawRectangle({
+      x: px(x),
+      y: py(y + h),
+      width: TABLE_WIDTH * scale,
+      height: h * scale,
+      color: rgb(1, 1, 1),
+      borderColor: rgb(0.3, 0.4, 0.5),
+      borderWidth: 0.8,
+    });
+    page.drawText(safe(node.data.displayName ?? node.data.table.name), {
+      x: px(x + 8),
+      y: py(y + 25),
+      size: 11,
+      font,
+    });
+    node.data.table.columns.forEach((field, index) => {
+      const rowY = y + 39 + index * 29;
+      page.drawLine({
+        start: { x: px(x), y: py(rowY) },
+        end: { x: px(x + TABLE_WIDTH), y: py(rowY) },
+        thickness: 0.3,
+        color: rgb(0.8, 0.84, 0.87),
+      });
+      page.drawText(safe(field.name), {
+        x: px(x + 8),
+        y: py(rowY + 19),
+        size: 8,
+        font,
+      });
+      const type = safe(field.type);
+      page.drawText(type, {
+        x: px(x + TABLE_WIDTH - 8) - font.widthOfTextAtSize(type, 7),
+        y: py(rowY + 19),
+        size: 7,
+        font,
+      });
+    });
+  }
 }
 export async function diagramPdf(
   scene: DiagramScene,
@@ -226,104 +350,19 @@ export async function diagramPdf(
       );
       const px = (x: number) => margin + (x - originX) * scale,
         py = (y: number) => pageH - margin - 28 - (y - originY) * scale;
-      for (const group of scene.groups) {
-        page.drawRectangle({
-          x: px(group.x),
-          y: py(group.y + group.height),
-          width: group.width * scale,
-          height: group.height * scale,
-          borderColor: rgb(0.5, 0.57, 0.62),
-          borderWidth: 0.8,
-        });
-        page.drawText(safe(group.label), {
-          x: px(group.x + 8),
-          y: py(group.y + 20),
-          size: 12,
-          font,
-        });
-      }
-      for (const edge of scene.edges) {
-        const route = edgePoints(scene, edge);
-        for (let i = 1; i < route.length; i++) {
-          const a = route[i - 1],
-            b = route[i];
-          if (a && b)
-            page.drawLine({
-              start: { x: px(a.x), y: py(a.y) },
-              end: { x: px(b.x), y: py(b.y) },
-              thickness: 0.6,
-              color: rgb(0.45, 0.5, 0.55),
-            });
-        }
-      }
-      for (const edge of scene.edges) {
-        const label = edge.data?.label;
-        if (!label) continue;
-        page.drawRectangle({
-          x: px(label.x - label.width / 2),
-          y: py(label.y + label.height / 2),
-          width: label.width * scale,
-          height: label.height * scale,
-          color: rgb(1, 1, 1),
-        });
-        labelLines(edge.data?.foreignKey.name ?? "", label.width - 12).forEach(
-          (line, index) =>
-            page.drawText(safe(line), {
-              x: px(label.x - label.width / 2 + 6),
-              y: py(label.y - label.height / 2 + 12 + index * 12),
-              size: 7,
-              font,
-            }),
-        );
-      }
-      for (const node of scene.nodes.filter((item) => !item.hidden)) {
-        const { x, y } = node.position,
-          h = tableHeight(node.data.table);
-        if (
-          x + TABLE_WIDTH < originX ||
-          x > originX + tileW ||
-          y + h < originY ||
-          y > originY + tileH
-        )
-          continue;
-        page.drawRectangle({
-          x: px(x),
-          y: py(y + h),
-          width: TABLE_WIDTH * scale,
-          height: h * scale,
-          color: rgb(1, 1, 1),
-          borderColor: rgb(0.3, 0.4, 0.5),
-          borderWidth: 0.8,
-        });
-        page.drawText(safe(node.data.displayName ?? node.data.table.name), {
-          x: px(x + 8),
-          y: py(y + 25),
-          size: 11,
-          font,
-        });
-        node.data.table.columns.forEach((field, index) => {
-          const rowY = y + 39 + index * 29;
-          page.drawLine({
-            start: { x: px(x), y: py(rowY) },
-            end: { x: px(x + TABLE_WIDTH), y: py(rowY) },
-            thickness: 0.3,
-            color: rgb(0.8, 0.84, 0.87),
-          });
-          page.drawText(safe(field.name), {
-            x: px(x + 8),
-            y: py(rowY + 19),
-            size: 8,
-            font,
-          });
-          const type = safe(field.type);
-          page.drawText(type, {
-            x: px(x + TABLE_WIDTH - 8) - font.widthOfTextAtSize(type, 7),
-            y: py(rowY + 19),
-            size: 7,
-            font,
-          });
-        });
-      }
+      const drawing = {
+        page,
+        font,
+        rgb,
+        scale,
+        px,
+        py,
+        safe,
+        viewport: { x: originX, y: originY, width: tileW, height: tileH },
+      };
+      drawPdfGroups(scene, drawing);
+      drawPdfRelationships(scene, drawing);
+      drawPdfTables(scene, drawing);
       page.pushOperators(popGraphicsState());
     }
   doc.setTitle(scene.title);
@@ -333,56 +372,85 @@ function quoted(graph: DatabaseGraph, name: string) {
   const quote = graph.connection.adapter === "mysql" ? "`" : '"';
   return quote + name.replaceAll(quote, quote + quote) + quote;
 }
-export function schemaSql(graph: DatabaseGraph): string {
-  const lines = [
-    "-- Read-only schema reference; contains no rows or credentials.",
-    "-- Review dependency order and dialect before executing these definitions. Routine/trigger bodies and partition bounds may be reference fragments, not complete CREATE statements.",
-  ];
-  for (const table of graph.tables) {
-    const name = quoted(graph, table.schema) + "." + quoted(graph, table.name);
-    if (table.kind === "view" || table.kind === "materialized view") {
-      if (table.definition)
-        lines.push(
-          `CREATE ${table.kind === "materialized view" ? "MATERIALIZED VIEW" : "VIEW"} ${name} AS\n${table.definition.replace(/;\s*$/, "")};`,
-        );
-      continue;
-    }
-    const columns = table.columns.map(
-      (column) =>
-        `  ${quoted(graph, column.name)} ${column.type}${column.generated ? ` GENERATED ALWAYS AS (${graph.connection.adapter === "postgresql" ? (column.defaultValue ?? "") : column.generated}) STORED` : column.identity && graph.connection.adapter === "mysql" ? " AUTO_INCREMENT" : column.identity && graph.connection.adapter === "postgresql" ? ` GENERATED ${column.identity === "a" ? "ALWAYS" : "BY DEFAULT"} AS IDENTITY` : column.defaultValue !== null ? " DEFAULT " + column.defaultValue : ""}${column.nullable ? "" : " NOT NULL"}`,
-    );
-    lines.push(`CREATE TABLE ${name} (\n${columns.join(",\n")}\n);`);
-    for (const constraint of table.constraints)
-      lines.push(
-        `ALTER TABLE ${name} ADD CONSTRAINT ${quoted(graph, constraint.name)} ${constraint.definition};`,
-      );
-    for (const index of table.indexes)
-      if (
+function columnGeneration(
+  graph: DatabaseGraph,
+  column: Table["columns"][number],
+): string {
+  if (column.generated) {
+    let expression = column.generated;
+    if (graph.connection.adapter === "postgresql")
+      expression = column.defaultValue ?? "";
+    return ` GENERATED ALWAYS AS (${expression}) STORED`;
+  }
+  if (column.identity && graph.connection.adapter === "mysql")
+    return " AUTO_INCREMENT";
+  if (column.identity && graph.connection.adapter === "postgresql") {
+    const mode = column.identity === "a" ? "ALWAYS" : "BY DEFAULT";
+    return ` GENERATED ${mode} AS IDENTITY`;
+  }
+  return column.defaultValue === null ? "" : " DEFAULT " + column.defaultValue;
+}
+function tableStatements(graph: DatabaseGraph, table: Table): string[] {
+  const name = quoted(graph, table.schema) + "." + quoted(graph, table.name);
+  if (table.kind === "view" || table.kind === "materialized view") {
+    if (!table.definition) return [];
+    const kind =
+      table.kind === "materialized view" ? "MATERIALIZED VIEW" : "VIEW";
+    return [
+      `CREATE ${kind} ${name} AS\n${table.definition.replace(/;\s*$/, "")};`,
+    ];
+  }
+  const columns = table.columns.map((column) => {
+    const generation = columnGeneration(graph, column);
+    const nullable = column.nullable ? "" : " NOT NULL";
+    return `  ${quoted(graph, column.name)} ${column.type}${generation}${nullable}`;
+  });
+  const constraints = table.constraints.map(
+    (constraint) =>
+      `ALTER TABLE ${name} ADD CONSTRAINT ${quoted(graph, constraint.name)} ${constraint.definition};`,
+  );
+  const indexes = table.indexes
+    .filter(
+      (index) =>
         !index.primary &&
         !table.constraints.some(
           (constraint) =>
             constraint.name === index.name && constraint.kind === "unique",
-        )
-      )
-        lines.push(
-          graph.connection.adapter === "mysql"
-            ? `ALTER TABLE ${name} ADD ${index.definition};`
-            : index.definition.replace(/;\s*$/, "") + ";",
-        );
-  }
-  for (const object of graph.objects)
-    if (object.definition)
-      lines.push(
-        `-- ${object.kind}: ${object.schema}.${object.identity}\n${object.definition}`,
-      );
+        ),
+    )
+    .map((index) =>
+      graph.connection.adapter === "mysql"
+        ? `ALTER TABLE ${name} ADD ${index.definition};`
+        : index.definition.replace(/;\s*$/, "") + ";",
+    );
+  return [
+    `CREATE TABLE ${name} (\n${columns.join(",\n")}\n);`,
+    ...constraints,
+    ...indexes,
+  ];
+}
+export function schemaSql(graph: DatabaseGraph): string {
+  const lines = [
+    "-- Read-only schema reference; contains no rows or credentials.",
+    "-- Review dependency order and dialect before executing these definitions. Routine/trigger bodies and partition bounds may be reference fragments, not complete CREATE statements.",
+    ...graph.tables.flatMap((table) => tableStatements(graph, table)),
+    ...graph.objects.flatMap((object) =>
+      object.definition
+        ? [
+            `-- ${object.kind}: ${object.schema}.${object.identity}\n${object.definition}`,
+          ]
+        : [],
+    ),
+  ];
   return lines.join("\n\n") + "\n";
 }
+
 function md(value: string) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll("|", "\\|")
+    .replaceAll("|", String.raw`\|`)
     .replaceAll("\n", " ");
 }
 export function schemaMarkdown(graph: DatabaseGraph) {

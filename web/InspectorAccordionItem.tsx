@@ -7,13 +7,13 @@ export function InspectorAccordionItem({
   children,
   fields = true,
   label,
-}: {
+}: Readonly<{
   title: string;
   eventKey?: string;
   children: ReactNode;
   fields?: boolean;
   label?: string;
-}) {
+}>) {
   return (
     <Accordion.Item eventKey={eventKey}>
       <Accordion.Header>{title}</Accordion.Header>

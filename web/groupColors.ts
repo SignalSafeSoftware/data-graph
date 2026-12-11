@@ -47,16 +47,12 @@ export function resolveGroupColors(
 ): { background?: string; foreground?: string } {
   const bg = BOOTSTRAP_COLORS.find((color) => color === background);
   const fg = BOOTSTRAP_COLORS.find((color) => color === foreground);
-  return {
-    ...(bg ? { background: `var(--bs-${bg})` } : {}),
-    ...(fg
-      ? { foreground: `var(--bs-${fg})` }
-      : bg
-        ? {
-            foreground: ["warning", "info", "light"].includes(bg)
-              ? "#000000"
-              : "#ffffff",
-          }
-        : {}),
-  };
+  const colors: { background?: string; foreground?: string } = {};
+  if (bg) colors.background = `var(--bs-${bg})`;
+  if (fg) colors.foreground = `var(--bs-${fg})`;
+  else if (bg)
+    colors.foreground = ["warning", "info", "light"].includes(bg)
+      ? "#000000"
+      : "#ffffff";
+  return colors;
 }
