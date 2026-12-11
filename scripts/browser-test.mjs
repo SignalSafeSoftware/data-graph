@@ -162,6 +162,7 @@ try {
     .click();
   await page.getByRole("button", { name: "Show schema", exact: true }).click();
   await page.getByRole("grid").getByText("email", { exact: true }).click();
+  await inspector.getByLabel("Column properties", { exact: true }).waitFor();
   assert.equal(
     await inspector.getByLabel("Name", { exact: true }).inputValue(),
     "email",
