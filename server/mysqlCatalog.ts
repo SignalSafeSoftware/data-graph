@@ -10,9 +10,24 @@ import type { MetadataAdapter } from "./adapter.js";
 import type { DatabaseClient } from "./client.js";
 function value(row: Record<string, unknown>, key: string): string {
   const raw = row[key];
-  if (raw === null || raw === undefined) return "";
-  if (typeof raw === "object") return JSON.stringify(raw);
-  return String(raw);
+  if (raw === null) return "";
+  switch (typeof raw) {
+    case "object":
+      return JSON.stringify(raw);
+    case "string":
+      return raw;
+    case "number":
+    case "bigint":
+    case "boolean":
+    case "symbol":
+      return raw.toString();
+    case "function":
+      return Function.prototype.toString.call(raw);
+    case "undefined":
+      return "";
+    default:
+      throw new Error("Unsupported MySQL catalog value.");
+  }
 }
 function number(row: Record<string, unknown>, key: string): number | null {
   const raw = row[key];

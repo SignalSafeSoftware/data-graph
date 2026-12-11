@@ -76,8 +76,10 @@ export function accessCanvasSvg(
       `<rect x="${group.x}" y="${group.y}" width="${group.width}" height="${group.height}" rx="8" fill="none" stroke="#64748b"/><text x="${group.x}" y="${group.y - 10}" font-size="16">${xml(group.label)}</text>`,
     );
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  parts.push(...edges.map((edge) => accessEdgeSvg(edge, byId)));
-  parts.push(...nodes.filter((node) => !node.hidden).map(accessNodeSvg));
+  parts.push(
+    ...edges.map((edge) => accessEdgeSvg(edge, byId)),
+    ...nodes.filter((node) => !node.hidden).map(accessNodeSvg),
+  );
   return parts.join("") + "</g></svg>";
 }
 function accessEdgeSvg(edge: AccessEdge, byId: Map<string, AccessNode>) {

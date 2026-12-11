@@ -62,7 +62,7 @@ interface TableCollection {
   label: string;
   items: { id: string; name: string }[];
 }
-const relationTypes = [
+const relationTypes = new Set([
   "all",
   "table",
   "view",
@@ -70,9 +70,9 @@ const relationTypes = [
   "column",
   "index",
   "constraint",
-];
+]);
 function matchesTableType(table: Table, type: string) {
-  if (!relationTypes.includes(type)) return false;
+  if (!relationTypes.has(type)) return false;
   if (type === "table")
     return table.kind !== "view" && table.kind !== "materialized view";
   if (type === "view" || type === "materialized view")
@@ -101,7 +101,7 @@ function matchesTableSearch(
   );
 }
 function showsTableSection(key: string, type: string) {
-  if (!relationTypes.includes(type)) return false;
+  if (!relationTypes.has(type)) return false;
   if (type === "view") return key === "views";
   if (type === "materialized view") return key === "materialized-views";
   return type !== "table" || key === "database";

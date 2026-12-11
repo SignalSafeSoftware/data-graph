@@ -13,8 +13,23 @@ export function resultQuery(sql: string, mysql = false): string {
 function cellText(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
   if (Buffer.isBuffer(value)) return Buffer.from(value).toString("hex");
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
+  switch (typeof value) {
+    case "object":
+      return JSON.stringify(value);
+    case "string":
+      return value;
+    case "number":
+    case "bigint":
+    case "boolean":
+    case "symbol":
+      return value.toString();
+    case "function":
+      return Function.prototype.toString.call(value);
+    case "undefined":
+      return "undefined";
+    default:
+      throw new Error("Unsupported database result value.");
+  }
 }
 function cell(value: unknown, limit: number): string | null {
   if (value === null || value === undefined) return null;
