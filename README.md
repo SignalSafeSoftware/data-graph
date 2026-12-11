@@ -4,7 +4,7 @@ A standalone, read-only PostgreSQL and MySQL/MariaDB schema explorer. Open a URL
 
 ## Run with Docker
 
-The container release target is **`ghcr.io/signalsafesoftware/data-graph`**, with support for Linux AMD64 and ARM64. The first release must be published before the pull commands below will work. No source checkout or local build is required to run a published image.
+The published image is **`ghcr.io/signalsafesoftware/data-graph`**, with support for Linux AMD64 and ARM64. No source checkout or local build is required when adding it to an existing database stack.
 
 ### Add to an existing Compose file
 
@@ -32,11 +32,51 @@ docker compose pull data-graph
 docker compose up -d data-graph
 ```
 
-Open **http://localhost:8081**. Choose an adapter and enter the server, port, optional database, username, password, and TLS mode. No database password goes in Compose. See [compose.example.yaml](compose.example.yaml).
+Open **http://localhost:8081**. Choose an adapter and enter the server, port, optional database, username, password, and TLS mode. Data Graph takes database credentials through its login page; the app service does not need a database password in Compose.
 
 Compose services share the project's default network automatically. If your database uses a custom network, attach `data-graph` to that same network. The image has no dependency on a DeliveryPlus network. Inside a container, `localhost` refers to that container: use the database service's DNS name and internal port (usually 5432 for PostgreSQL or 3306 for MySQL/MariaDB), not a host-mapped port. Merely adding this service does not start, migrate, or modify a database.
 
-For a database running on the Docker host, this repository's [compose.yaml](compose.yaml) defaults the server field to `host.docker.internal` and includes the host-gateway mapping:
+### Try the sample databases
+
+The complete [compose.example.yaml](compose.example.yaml) starts Data Graph and a populated sample database for each supported engine. Run it from a checkout of this repository so the SQL fixtures and certificate setup under [examples/databases](examples/databases/README.md) are available:
+
+```sh
+docker compose --project-name data-graph-demo -f compose.example.yaml up -d --wait
+```
+
+Open **http://localhost:8081** and use one of these demo logins. See the [screenshot gallery](#screenshots) for the canvas, grouping, prefix colors and SQL results for each engine.
+
+| Engine     | Adapter         | Server     | Port   | Database | Username   | Password   | Connection security             |
+| ---------- | --------------- | ---------- | ------ | -------- | ---------- | ---------- | ------------------------------- |
+| PostgreSQL | PostgreSQL      | `postgres` | `5432` | `pagila` | `postgres` | `postgres` | Local network · TLS off         |
+| MySQL      | MySQL / MariaDB | `mysql`    | `3306` | `sakila` | `root`     | `root`     | TLS · verify server certificate |
+| MariaDB    | MySQL / MariaDB | `mariadb`  | `3306` | `sakila` | `root`     | `root`     | Local network · TLS off         |
+
+[Pagila](https://github.com/devrimgunduz/pagila) and [Sakila](https://dev.mysql.com/doc/sakila/en/) contain a DVD-rental schema with populated tables, views, indexes and foreign keys. The bundled, pinned SQL fixtures initialize automatically the first time each data volume is created. Health checks wait for the sample data to finish loading before starting the editor.
+
+MySQL keeps its current password authentication and uses a generated local certificate. Data Graph mounts only the public CA certificate and verifies the server name; the private keys stay with the MySQL services. Choose the MySQL TLS setting shown above. The database services have no published host ports, and the editor binds to loopback. These recognizable credentials are public demo defaults for this sample stack.
+
+To use another editor port:
+
+```sh
+DATA_GRAPH_EXAMPLE_PORT=8082 docker compose --project-name data-graph-demo -f compose.example.yaml up -d --wait
+```
+
+Database contents and the demo certificates persist in this example project's named volumes. To stop the sample:
+
+```sh
+docker compose --project-name data-graph-demo -f compose.example.yaml down
+```
+
+To discard this sample's databases and reload the original fixtures on the next start, remove its volumes:
+
+```sh
+docker compose --project-name data-graph-demo -f compose.example.yaml down --volumes
+```
+
+### Connect to a database on the host
+
+For a database running on the Docker host, the app-only [compose.yaml](compose.yaml) defaults the server field to `host.docker.internal` and includes the host-gateway mapping:
 
 ```sh
 docker compose pull
@@ -68,6 +108,63 @@ git push origin v0.1.0
 ```
 
 After the first publication, set the GHCR package visibility to **Public** if consumers should pull it without logging in. New container packages are private by default; public images allow anonymous pulls. See [GitHub's container registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Verify the published version with `docker buildx imagetools inspect ghcr.io/signalsafesoftware/data-graph:0.1.0` before using it in another project.
+
+## Screenshots
+
+These screenshots show the published `0.1.0` image running with [compose.example.yaml](compose.example.yaml), using the bundled Pagila and Sakila sample databases. The examples contain populated DVD-rental tables and foreign-key relationships.
+
+The **Canvas** screenshots focus on `actor` and its direct foreign-key neighbor, `film_actor`, using **Layout → Graph → Neighborhood**. Under **Layout → Canvas**, enable **Group tables by prefix** and **Color tables by prefix** to organize the same relationship into labeled, colored groups. The grouped examples use custom prefix rules and colors from **Settings → Table groups**, with Actor in green and Film in blue. These controls change the view without changing the database. The **SQL** screenshots show the first ten rows of a read-only query joining `film_actor`, `actor` and `film`, ordered by actor and film identifiers, with results displayed in the shared data-table.
+
+<details open>
+<summary><strong>PostgreSQL · Pagila</strong></summary>
+
+**Focused canvas.** Inspect PostgreSQL’s `actor` table and its foreign-key relationship with `film_actor`.
+
+![PostgreSQL Pagila canvas focused on actor and its film_actor relationship](docs/screenshots/postgresql-canvas.jpg)
+
+**Groups and prefix colors.** Related table prefixes appear in labeled groups with matching colors.
+
+![PostgreSQL Pagila canvas organized into labeled, prefix-colored table groups](docs/screenshots/postgresql-groups-colors.jpg)
+
+**SQL results.** Join films and actors through `film_actor` and inspect the first ten results from Pagila.
+
+![PostgreSQL Pagila SQL join showing the first ten film and actor results](docs/screenshots/postgresql-sql.jpg)
+
+</details>
+
+<details>
+<summary><strong>MySQL · Sakila</strong></summary>
+
+**Focused canvas.** Inspect Sakila’s `actor` and `film_actor` relationship through the MySQL adapter.
+
+![MySQL Sakila canvas focused on actor and its film_actor relationship](docs/screenshots/mysql-canvas.jpg)
+
+**Groups and prefix colors.** Use the same canvas grouping and color controls with MySQL metadata.
+
+![MySQL Sakila canvas organized into labeled, prefix-colored table groups](docs/screenshots/mysql-groups-colors.jpg)
+
+**SQL results.** Inspect the first ten joined film and actor rows over the example's certificate-verified MySQL TLS connection.
+
+![MySQL Sakila SQL join showing the first ten film and actor results](docs/screenshots/mysql-sql.jpg)
+
+</details>
+
+<details>
+<summary><strong>MariaDB · Sakila</strong></summary>
+
+**Focused canvas.** Inspect MariaDB’s `actor` table alongside its `film_actor` relationship.
+
+![MariaDB Sakila canvas focused on actor and its film_actor relationship](docs/screenshots/mariadb-canvas.jpg)
+
+**Groups and prefix colors.** Organize MariaDB tables using the shared prefix-grouping controls.
+
+![MariaDB Sakila canvas organized into labeled, prefix-colored table groups](docs/screenshots/mariadb-groups-colors.jpg)
+
+**SQL results.** Inspect the first ten joined film and actor rows from MariaDB's populated Sakila database.
+
+![MariaDB Sakila SQL join showing the first ten film and actor results](docs/screenshots/mariadb-sql.jpg)
+
+</details>
 
 ## Shared editor workspace
 
