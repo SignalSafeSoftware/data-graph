@@ -10,6 +10,9 @@ concurrency:
 jobs:
   verify:
     uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+      id-token: write
   container-security:
     uses: ./.github/workflows/container-security.yml
     permissions:

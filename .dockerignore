@@ -5,3 +5,5 @@ artifacts
 .env
 .env.*
 examples
+coverage
+.scannerwork
