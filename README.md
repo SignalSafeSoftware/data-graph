@@ -233,7 +233,16 @@ For local development, run `npm run dev:server` and `npm run dev` in separate te
 
 ### Test coverage and SonarCloud
 
-`npm run test:coverage` runs the existing Node test suite through c8 and writes `coverage/lcov.info`, an HTML report at `coverage/lcov-report/index.html`, and `coverage/coverage-summary.json`. `npm run check` includes this coverage run. All server, shared and web TypeScript/TSX source files are included, even when no test imports them; declaration files are excluded. These are unit/API-injection test results. The separate adapter integration and production Docker/browser checks still run in CI, but their execution is not included in this LCOV report.
+`npm run test:coverage` runs the existing Node test suite through c8 and starts a fresh coverage report. `npm run check` includes this unit/API-injection coverage run. Then `npm run test:adapters:coverage` runs the existing disposable PostgreSQL, MySQL and MariaDB integration tests and adds their coverage to the same report without clearing the unit results. CI runs these commands in that order, so SonarCloud receives the combined unit and adapter integration coverage.
+
+To generate a fresh combined report locally:
+
+```sh
+npm run test:coverage
+npm run test:adapters:coverage
+```
+
+Reports are written to `coverage/lcov.info`, `coverage/lcov-report/index.html` and `coverage/coverage-summary.json`. All server, shared and web TypeScript/TSX source files are included, even when no test imports them; declaration files are excluded. The separate production Docker/browser checks still run in CI, but their execution is not included in this host-side LCOV report.
 
 The Verify workflow uploads the coverage report as `database-graph-coverage`. After verification succeeds, a separate SonarCloud job downloads that same report and imports it using `sonar.javascript.lcov.reportPaths` in [sonar-project.properties](sonar-project.properties). It scans main-branch pushes, ordinary same-repository pull requests and manual runs on main. Fork and Dependabot pull requests still run verification and publish coverage artifacts, but skip authenticated Sonar analysis because GitHub does not grant them the required OIDC permission. Release verification calls skip Sonar analysis.
 
@@ -292,7 +301,7 @@ Browser storage is versioned and strictly validated. Corrupt or full storage pro
 
 ### Adapter integration tests
 
-`npm run test:adapters` starts and removes isolated PostgreSQL 16, MySQL 8.4, and MariaDB 11.4 containers. CI runs this coverage as well as the existing production Docker/browser checks.
+`npm run test:adapters` starts and removes isolated PostgreSQL 16, MySQL 8.4, and MariaDB 11.4 containers. CI uses `npm run test:adapters:coverage` to run that same suite and add its results to the LCOV report, alongside the existing production Docker/browser checks.
 
 Run `npm run test:integration:mysql` with `DATABASE_GRAPH_MYSQL_TEST_URL=mysql://.../database_graph_test` for a disposable MySQL/MariaDB database. It verifies views, indexes, constraints, routines, triggers, picker counts, comparison/session isolation and rejected writes. PostgreSQL integration tests similarly require `DATABASE_GRAPH_TEST_URL` and cover roles, policies, partitions, types, dependencies and read-only sessions. Never use either suite against application/demo data.
 
