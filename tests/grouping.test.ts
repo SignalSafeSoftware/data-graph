@@ -289,3 +289,56 @@ test("coloring groups assigns a visible Bootstrap fallback without overriding se
     foreground: "var(--bs-dark)",
   });
 });
+
+test("group preferences migrate normalized colors and recover from missing, invalid or inaccessible storage", async () => {
+  const { loadGrouping, saveGrouping } = await import("../web/grouping.js");
+  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let stored: string | null = null;
+  let fail = false;
+  let writes = 0;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: () => {
+        if (fail) throw new Error("blocked");
+        return stored;
+      },
+      setItem: (_key: string, value: string) => {
+        if (fail) throw new Error("quota");
+        stored = value;
+        writes++;
+      },
+    },
+  });
+  try {
+    const fallback = defaultGrouping(fixture.tables);
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    stored = "corrupt";
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    assert.equal(stored, "corrupt");
+    stored = JSON.stringify({
+      enabled: true,
+      rules: [{ prefix: "", label: "Invalid" }],
+    });
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    stored = JSON.stringify({
+      enabled: true,
+      rules: [{ prefix: "content_", label: "Content", background: "#0d6efd" }],
+    });
+    const normalized = loadGrouping("groups", fixture.tables);
+    assert.equal(normalized.rules[0]?.background, "primary");
+    assert.equal(writes, 1);
+    assert.deepEqual(loadGrouping("groups", fixture.tables), normalized);
+    assert.equal(writes, 1);
+    assert.equal(saveGrouping("groups", normalized), true);
+    fail = true;
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    assert.equal(saveGrouping("groups", normalized), false);
+    const first = fixture.tables[0];
+    assert.ok(first);
+    assert.equal(displayTablePath(first, fallback), "Other tables / accounts");
+  } finally {
+    if (old) Object.defineProperty(globalThis, "localStorage", old);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

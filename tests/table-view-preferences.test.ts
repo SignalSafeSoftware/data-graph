@@ -95,3 +95,45 @@ test("shared table scopes preserve stored identities and isolate server versus d
     connectionTableScope(connection, "server"),
   );
 });
+
+test("unreadable or blocked optional preferences do not prevent browsing or saving table settings", () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let blocked = false;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: () => {
+        if (blocked) throw new Error("blocked");
+        return "invalid-json";
+      },
+      setItem: () => {
+        throw new Error("quota");
+      },
+    },
+  });
+  try {
+    for (const blockedState of [false, true]) {
+      blocked = blockedState;
+      assert.equal(tablePreferences("table").read(), undefined);
+      assert.equal(tableColumnLayout("table").read(), undefined);
+      assert.deepEqual([...loadVisibleColumns("table", ["id"])], ["id"]);
+    }
+    assert.doesNotThrow(() =>
+      tablePreferences("table").write({
+        version: 1,
+        tableId: "table",
+        scope: "scope",
+        pageSize: 25,
+        sort: [],
+        filters: [],
+      }),
+    );
+    assert.doesNotThrow(() =>
+      tableColumnLayout("table").write([{ column: "id", width: 100 }]),
+    );
+    assert.doesNotThrow(() => saveVisibleColumns("table", new Set(["id"])));
+  } finally {
+    if (old) Object.defineProperty(globalThis, "localStorage", old);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

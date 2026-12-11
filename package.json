@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Standalone read-only PostgreSQL schema graph explorer",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.15.0"
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -14,7 +14,7 @@
     "start": "node dist/server/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test --test-concurrency=2 tests/*.test.ts",
     "test:coverage": "c8 npm test",
     "test:integration": "node --import tsx --test tests/postgres.integration.ts",
     "test:browser": "node scripts/browser-test.mjs",
@@ -55,6 +55,8 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@testing-library/react": "16.3.3",
+    "@types/jsdom": "30.0.0",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
@@ -63,6 +65,7 @@
     "c8": "12.0.0",
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.2.0",
     "playwright": "1.65.2",
     "postcss": "8.5.34",
     "prettier": "3.10.2",

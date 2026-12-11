@@ -134,3 +134,60 @@ test("data endpoint requires authentication, strict requests and origin proof", 
     await app.close();
   }
 });
+
+test("data filters preserve null predicates, JSON ordering and stable fallback ordering", () => {
+  const base = table("selected", "records");
+  const value = {
+    ...graph,
+    tables: [
+      {
+        ...base,
+        columns: base.columns.map((column) => ({
+          ...column,
+          primaryKey: false,
+          type: column.name === "owner_id" ? "json" : column.type,
+        })),
+      },
+    ],
+  };
+  const query = dataQuery(value, {
+    ...input,
+    filters: [
+      { column: "id", operator: "isNull", value: "" },
+      { column: "owner_id", operator: "isNotNull", value: "" },
+      { column: "owner_id", operator: "startsWith", value: "a_%!" },
+      { column: "id", operator: "equals", value: "1" },
+      { column: "id", operator: "notEquals", value: "2" },
+      { column: "id", operator: "greaterThan", value: "3" },
+      { column: "id", operator: "lessThan", value: "4" },
+    ],
+    sort: [{ column: "owner_id", direction: "asc" }],
+  });
+  assert.match(query.sql, /"id" IS NULL AND "owner_id" IS NOT NULL/);
+  assert.match(query.sql, /ORDER BY CAST\("owner_id" AS text\) ASC/);
+  assert.deepEqual(query.values, ["a!_!%!!%", "1", "2", "3", "4", 26, 0]);
+  assert.match(dataQuery(value, input).sql, /ORDER BY "id" ASC/);
+  const noColumns = { ...value, tables: [{ ...base, columns: [] }] };
+  assert.throws(() => dataQuery(noColumns, input), /Unknown column/);
+});
+
+test("data reader truncates oversized strings and rejects unexpected driver values", async () => {
+  const client = {
+    connect: async () => {},
+    end: async () => {},
+    on: () => {},
+    query: async () => ({ rows: [{ cell_0: "x".repeat(10001), cell_1: "" }] }),
+  };
+  const result = await readData(client, graph, input);
+  assert.equal(result.rows[0]?.[0], "x".repeat(10000) + "…");
+  assert.equal(result.truncated, true);
+  assert.equal(result.hasMore, false);
+  await assert.rejects(
+    readData(
+      { ...client, query: async () => ({ rows: [{ cell_0: 1, cell_1: "" }] }) },
+      graph,
+      input,
+    ),
+    /Unexpected database value/,
+  );
+});

@@ -60,7 +60,7 @@ export function dataQuery(graph: DatabaseGraph, input: DataRequest) {
     (name, index) =>
       `LEFT(${text(name)}, ${cellLimit + 1}) AS ${quote("cell_" + index)}`,
   );
-  const sql = `SELECT ${selected.join(", ")} FROM ${quote(table.schema)}.${quote(table.name)}${conditions.length ? " WHERE " + conditions.join(" AND ") : ""}${ordering.length ? " ORDER BY " + ordering.join(", ") : ""} LIMIT ${bind(request.limit + 1)} OFFSET ${bind(request.offset)}`;
+  const sql = `SELECT ${selected.join(", ")} FROM ${quote(table.schema)}.${quote(table.name)}${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${ordering.join(", ")} LIMIT ${bind(request.limit + 1)} OFFSET ${bind(request.offset)}`;
   return { sql, values, cellLimit };
 }
 export async function readData(

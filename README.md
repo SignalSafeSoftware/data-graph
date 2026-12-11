@@ -215,7 +215,7 @@ Only relations the login can SELECT (including column-level SELECT grants) appea
 
 ## Development and verification
 
-Node.js 24 or newer is required.
+Node.js 24.15 or newer is required.
 
 ```sh
 npm ci
@@ -232,6 +232,10 @@ For an already-running disposable database, set `DATABASE_GRAPH_TEST_URL` and ru
 For local development, run `npm run dev:server` and `npm run dev` in separate terminals. Vite forwards `/api` to port 8080.
 
 ### Test coverage and SonarCloud
+
+`npm test` includes React interaction tests using jsdom and React Testing Library alongside the backend and model tests. These exercise real application and ecosystem components; HTTP responses and browser layout primitives are controlled at the test boundary. The Playwright suite checks rendering, sizing and scrolling in a real browser.
+
+Test files run with at most two workers to reduce peak memory use. On memory-constrained development machines, run coverage, Docker builds and browser checks one at a time.
 
 `npm run test:coverage` runs the existing Node test suite through c8 and starts a fresh coverage report. `npm run check` includes this unit/API-injection coverage run. Then `npm run test:adapters:coverage` runs the existing disposable PostgreSQL, MySQL and MariaDB integration tests and adds their coverage to the same report without clearing the unit results. CI runs these commands in that order, so SonarCloud receives the combined unit and adapter integration coverage.
 

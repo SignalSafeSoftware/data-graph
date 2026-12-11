@@ -48,29 +48,26 @@ export function registerSqlRoute(
       session.busy = true;
       const client = databaseClient(session.login);
       client.on("error", () => undefined);
-      let result: SqlResult | undefined;
-      let failure = "";
+      let outcome: { result: SqlResult } | { failure: string };
       try {
         await client.connect();
-        result = await executeSql(client, session.connection, input.sql);
+        outcome = {
+          result: await executeSql(client, session.connection, input.sql),
+        };
       } catch (error) {
-        failure =
+        const failure =
           error instanceof Error
             ? error.message.slice(0, 1000) ||
               "Unable to execute this read-only query."
             : "Unable to execute this read-only query.";
+        outcome = { failure };
       } finally {
         await client.end().catch(() => undefined);
         session.busy = false;
       }
-      return failure
-        ? reply.code(400).send(errorSchema.parse({ message: failure }))
-        : (result ??
-            reply
-              .code(500)
-              .send(
-                errorSchema.parse({ message: "No query result was returned." }),
-              ));
+      return "failure" in outcome
+        ? reply.code(400).send(errorSchema.parse({ message: outcome.failure }))
+        : outcome.result;
     },
   );
 }

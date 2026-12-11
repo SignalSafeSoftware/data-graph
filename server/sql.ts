@@ -6,29 +6,19 @@ import type { Connection } from "../shared/contracts.js";
 import { sqlResultSchema } from "../shared/sql.js";
 export function resultQuery(sql: string, mysql = false): string {
   const statement = singleResultStatement(sql, mysql);
-  if (!statement) throw new Error("Enter a SELECT query.");
   // A derived table accepts a single result-producing query, never a statement batch.
   return `SELECT * FROM (\n${statement}\n) AS signalsafe_query_result LIMIT ${RESULT_LIMITS.rows + 1}`;
 }
-function cellText(value: unknown): string {
+function cellText(value: NonNullable<unknown>): string {
   if (value instanceof Date) return value.toISOString();
   if (Buffer.isBuffer(value)) return Buffer.from(value).toString("hex");
   switch (typeof value) {
     case "object":
       return JSON.stringify(value);
-    case "string":
-      return value;
-    case "number":
-    case "bigint":
-    case "boolean":
-    case "symbol":
-      return value.toString();
     case "function":
       return Function.prototype.toString.call(value);
-    case "undefined":
-      return "undefined";
     default:
-      throw new Error("Unsupported database result value.");
+      return value.toString();
   }
 }
 function cell(value: unknown, limit: number): string | null {

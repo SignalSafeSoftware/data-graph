@@ -71,3 +71,28 @@ test("column settings retain names, aliases, visibility, size modes and order in
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
+
+test("legacy widths imply fixed sizing and storage failures do not prevent applying columns", () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) =>
+        key.endsWith(":layout")
+          ? JSON.stringify([{ column: "id", width: 180 }])
+          : null,
+      setItem: () => {
+        throw new Error("quota");
+      },
+    },
+  });
+  try {
+    const columns = loadColumnSettings("table", ["id"]);
+    assert.equal(columns[0]?.sizing, "fixed");
+    assert.equal(columns[0]?.width, 180);
+    assert.doesNotThrow(() => saveColumnSettings("table", columns));
+  } finally {
+    if (old) Object.defineProperty(globalThis, "localStorage", old);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
