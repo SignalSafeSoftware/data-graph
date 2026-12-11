@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { RESULT_LIMITS, resultCellLimit } from "../shared/resultRows.js";
 import { singleResultStatement } from "./sqlStatement.js";
 import type { DatabaseClient } from "./client.js";
@@ -9,16 +10,30 @@ export function resultQuery(sql: string, mysql = false): string {
   // A derived table accepts a single result-producing query, never a statement batch.
   return `SELECT * FROM (\n${statement}\n) AS signalsafe_query_result LIMIT ${RESULT_LIMITS.rows + 1}`;
 }
+function cellText(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  if (Buffer.isBuffer(value)) return Buffer.from(value).toString("hex");
+  switch (typeof value) {
+    case "object":
+      return JSON.stringify(value);
+    case "string":
+      return value;
+    case "number":
+    case "bigint":
+    case "boolean":
+    case "symbol":
+      return value.toString();
+    case "function":
+      return Function.prototype.toString.call(value);
+    case "undefined":
+      return "undefined";
+    default:
+      throw new Error("Unsupported database result value.");
+  }
+}
 function cell(value: unknown, limit: number): string | null {
   if (value === null || value === undefined) return null;
-  const text =
-    value instanceof Date
-      ? value.toISOString()
-      : Buffer.isBuffer(value)
-        ? value.toString("hex")
-        : typeof value === "object"
-          ? JSON.stringify(value)
-          : String(value);
+  const text = cellText(value);
   return text.length > limit ? text.slice(0, limit) + "…" : text;
 }
 export async function executeSql(

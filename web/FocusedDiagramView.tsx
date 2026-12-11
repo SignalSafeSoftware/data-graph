@@ -12,7 +12,7 @@ export function FocusedDiagramView({
   state,
   update,
   onDiagram,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   queryClient: QueryClient;
   library: Library;
@@ -20,7 +20,7 @@ export function FocusedDiagramView({
   state: WorkspaceState;
   update: (change: (library: Library) => Library) => boolean;
   onDiagram: (keys: string[], neighbors: boolean) => void;
-}) {
+}>) {
   const [diagramName, setDiagramName] = useState("");
   const [keys, setKeys] = useState<string[]>(() =>
     state.focusKeys.length
@@ -32,7 +32,7 @@ export function FocusedDiagramView({
     <section className="focused-diagram-view" aria-label="Focused diagrams">
       <div className="tool-form">
         <label>
-          Diagram name
+          <span>Diagram name</span>
           <input
             className="form-control form-control-sm"
             maxLength={100}
@@ -47,7 +47,7 @@ export function FocusedDiagramView({
             checked={neighbors}
             onChange={(event) => setNeighbors(event.target.checked)}
           />
-          Include direct neighbors
+          <span>Include direct neighbors</span>
         </label>
         <button
           className="btn btn-outline-secondary btn-sm"

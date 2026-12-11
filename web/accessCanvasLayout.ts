@@ -59,8 +59,10 @@ export function layoutAccessCanvas(
     return item;
   });
   const ordered = [...buckets.values()].sort((a, b) => {
-    const rank = (key: string) =>
-      key === "access:principals" ? 0 : key === "access:scope" ? 1 : 2;
+    const rank = (key: string) => {
+      if (key === "access:principals") return 0;
+      return key === "access:scope" ? 1 : 2;
+    };
     return rank(a.key) - rank(b.key) || a.label.localeCompare(b.label);
   });
   const packed = packCanvasGroups(

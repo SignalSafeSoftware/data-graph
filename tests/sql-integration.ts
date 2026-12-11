@@ -56,12 +56,15 @@ export async function verifySql(
     const failed = await run("SELECT * FROM signalsafe_missing_table_for_test");
     assert.equal(failed.statusCode, 400);
     assert.equal((await run("SELECT 1")).statusCode, 200);
-    for (const sql of [
+    const rejectedStatements = [
       "DELETE FROM pg_class",
       "SELECT 1) q; SELECT 2; --",
       "SELECT 1; SELECT 2",
-    ])
+    ];
+    await rejectedStatements.reduce(async (previous, sql) => {
+      await previous;
       assert.equal((await run(sql)).statusCode, 400);
+    }, Promise.resolve());
     const client = databaseClient(login);
     await client.connect();
     try {

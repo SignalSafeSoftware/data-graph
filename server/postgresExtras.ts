@@ -54,6 +54,20 @@ const DEPENDENCIES = `WITH visible AS (SELECT (e->>'className')::regclass::oid c
  SELECT DISTINCT s.id source,t.id target,'catalog' kind,'Depends on' name FROM pg_depend d JOIN visible s ON s.classid=d.classid AND s.oid=d.objid JOIN visible t ON t.classid=d.refclassid AND t.oid=d.refobjid WHERE s.id<>t.id AND d.deptype<>'i'
  UNION
  SELECT DISTINCT s.id,t.id,'view','View dependency' FROM pg_rewrite r JOIN visible s ON s.classid='pg_class'::regclass AND s.oid=r.ev_class JOIN pg_depend d ON d.classid='pg_rewrite'::regclass AND d.objid=r.oid JOIN visible t ON t.classid=d.refclassid AND t.oid=d.refobjid WHERE s.id<>t.id`;
+function catalogClass(kind: CatalogObject["kind"]): string {
+  if (kind === "function" || kind === "procedure") return "pg_proc";
+  if (kind === "enum" || kind === "domain") return "pg_type";
+  if (kind === "policy") return "pg_policy";
+  if (kind === "trigger") return "pg_trigger";
+  return "pg_class";
+}
+function attachmentKind(
+  kind: CatalogObject["kind"],
+): "policy" | "partition" | "trigger" {
+  if (kind === "policy") return "policy";
+  if (kind === "partition") return "partition";
+  return "trigger";
+}
 export async function readPostgresExtras(
   client: DatabaseClient,
   tables: Table[],
@@ -77,16 +91,7 @@ export async function readPostgresExtras(
     ...objects
       .filter((object) => object.kind !== "partition")
       .map((object) => ({
-        className:
-          object.kind === "function" || object.kind === "procedure"
-            ? "pg_proc"
-            : object.kind === "enum" || object.kind === "domain"
-              ? "pg_type"
-              : object.kind === "policy"
-                ? "pg_policy"
-                : object.kind === "trigger"
-                  ? "pg_trigger"
-                  : "pg_class",
+        className: catalogClass(object.kind),
         oid: object.id.split(":").at(-1),
         id: object.id,
       })),
@@ -111,12 +116,7 @@ export async function readPostgresExtras(
         id: "owner:" + object.id,
         source: object.id,
         target: "relation:" + object.tableId,
-        kind:
-          object.kind === "policy"
-            ? "policy"
-            : object.kind === "partition"
-              ? "partition"
-              : "trigger",
+        kind: attachmentKind(object.kind),
         name: "Attached to",
       })),
   ]);

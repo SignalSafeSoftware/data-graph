@@ -1,6 +1,7 @@
 import { verifySql } from "./sql-integration.js";
 import { analyzeMysqlPermission } from "../shared/mysqlPermissionAnalysis.js";
 import { test } from "node:test";
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { createConnection } from "mysql2/promise";
 import { createApp } from "../server/app.js";
@@ -20,6 +21,8 @@ const url = new URL(raw);
 if (url.pathname !== "/database_graph_test")
   throw new Error("Only database_graph_test is allowed.");
 test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison and read-only enforcement", async () => {
+  const accessCredential = randomUUID();
+  const revokedCredential = randomUUID();
   const app = await createApp({ publicDirectory: "/nonexistent" });
   const login = loginSchema.parse({
     adapter: "mysql",
@@ -53,7 +56,7 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
     });
     assert.equal(serverLogin.statusCode, 200);
     assert.equal(serverLogin.json().database, "");
-    for (const sql of [
+    const statements = [
       "CREATE TABLE accounts(id integer PRIMARY KEY AUTO_INCREMENT,name varchar(80) NOT NULL UNIQUE,CONSTRAINT name_length CHECK(char_length(name)>0))",
       "CREATE TABLE orders(id integer PRIMARY KEY,account_id integer, total decimal(10,2),CONSTRAINT order_account FOREIGN KEY(account_id) REFERENCES accounts(id))",
       "CREATE VIEW account_names AS SELECT name FROM accounts",
@@ -61,14 +64,17 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
       "CREATE FUNCTION double_value(n integer) RETURNS integer DETERMINISTIC RETURN n*2",
       "CREATE PROCEDURE list_accounts() SELECT id FROM accounts",
       "CREATE TRIGGER account_name BEFORE INSERT ON accounts FOR EACH ROW SET NEW.name=TRIM(NEW.name)",
-    ])
+    ];
+    await statements.reduce(async (previous, sql) => {
+      await previous;
       await admin.query(sql);
+    }, Promise.resolve());
     const [versions] = await admin.query("SELECT VERSION() AS version");
     const isMaria = JSON.stringify(versions).includes("MariaDB");
-    for (const sql of [
+    const grants = [
       "CREATE ROLE graph_parent_role",
       "CREATE ROLE graph_reader_role",
-      "CREATE USER 'graph_access'@'%' IDENTIFIED BY 'disposable-access-password'",
+      `CREATE USER 'graph_access'@'%' IDENTIFIED BY '${accessCredential}'`,
       "CREATE USER 'graph_access'@'localhost' IDENTIFIED BY 'different-disposable-password'",
       "CREATE USER 'graph_locked'@'%' IDENTIFIED BY 'locked-disposable-password' ACCOUNT LOCK",
       "GRANT SELECT ON database_graph_test.accounts TO graph_parent_role",
@@ -79,8 +85,11 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
       isMaria
         ? "SET DEFAULT ROLE graph_reader_role FOR 'graph_access'@'%'"
         : "SET DEFAULT ROLE graph_reader_role TO 'graph_access'@'%'",
-    ])
+    ];
+    await grants.reduce(async (previous, sql) => {
+      await previous;
       await admin.query(sql);
+    }, Promise.resolve());
     await admin.query(
       "CREATE USER 'graph_inactive'@'%' IDENTIFIED BY 'disposable-inactive'",
     );
@@ -88,7 +97,7 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
     if (!isMaria) {
       await admin.query("SET GLOBAL partial_revokes=ON");
       await admin.query(
-        "CREATE USER 'graph_revoked'@'%' IDENTIFIED BY 'disposable-revoked'",
+        `CREATE USER 'graph_revoked'@'%' IDENTIFIED BY '${revokedCredential}'`,
       );
       await admin.query("GRANT SELECT ON *.* TO 'graph_revoked'@'%'");
       await admin.query(
@@ -251,7 +260,7 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
       const check = databaseClient({
         ...login,
         username: "graph_revoked",
-        password: "disposable-revoked",
+        password: revokedCredential,
       });
       try {
         await check.connect();
@@ -261,11 +270,11 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
         await check.end();
       }
     }
-    assert.ok(!JSON.stringify(graph).includes("disposable-access-password"));
+    assert.ok(!JSON.stringify(graph).includes(accessCredential));
     const limitedLogin = {
       ...login,
       username: "graph_access",
-      password: "disposable-access-password",
+      password: accessCredential,
     };
     const limited = databaseClient(limitedLogin);
     try {

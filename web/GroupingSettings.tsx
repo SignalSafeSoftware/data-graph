@@ -31,14 +31,14 @@ export function GroupingSettings({
   queryClient,
   scope,
   active,
-}: {
+}: Readonly<{
   value: Grouping;
   defaults: Grouping;
   onApply: (value: Grouping) => boolean;
   queryClient: QueryClient;
   scope: TableScope;
   active: boolean;
-}) {
+}>) {
   const [rows, setRows] = useState(() => rowsFor(value.rules));
   const [message, setMessage] = useState("");
   const key = tableViewKey(scope, "table-groups");
@@ -197,7 +197,7 @@ export function GroupingSettings({
           </>
         }
       />
-      {message && <p role="status">{message}</p>}
+      {message && <output className="d-block mb-3">{message}</output>}
     </section>
   );
 }

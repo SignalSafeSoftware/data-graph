@@ -76,38 +76,58 @@ export function accessCanvasSvg(
       `<rect x="${group.x}" y="${group.y}" width="${group.width}" height="${group.height}" rx="8" fill="none" stroke="#64748b"/><text x="${group.x}" y="${group.y - 10}" font-size="16">${xml(group.label)}</text>`,
     );
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  for (const edge of edges) {
-    const source = byId.get(edge.source),
-      target = byId.get(edge.target);
-    if (!source || !target || !edge.data) continue;
-    const route = edge.data.route ?? [];
-    const path = [
-      {
-        x: source.position.x + ACCESS_WIDTH,
-        y: source.position.y + ACCESS_HEIGHT / 2,
-      },
-      ...route,
-      { x: target.position.x, y: target.position.y + ACCESS_HEIGHT / 2 },
-    ];
-    parts.push(
-      `<polyline points="${path.map((point) => `${point.x},${point.y}`).join(" ")}" fill="none" stroke="${edge.data.highlighted ? "#315e85" : "#64748b"}" stroke-width="${edge.data.highlighted ? 3 : 1.5}" ${["inactive", "restricted", "unknown"].includes(edge.data.pathState) ? 'stroke-dasharray="7 5"' : ""} marker-end="url(#arrow)"/>`,
-    );
-    const label = edge.data.labelBox;
-    if (label) {
-      const lines =
-        edge.data.label.match(
-          new RegExp(`.{1,${Math.max(12, Math.floor(label.width / 6))}}`, "g"),
-        ) ?? [];
-      parts.push(
-        `<rect x="${label.x - label.width / 2}" y="${label.y - label.height / 2}" width="${label.width}" height="${label.height}" fill="white"/><text text-anchor="middle" font-size="11">${lines.map((line, index) => `<tspan x="${label.x}" y="${label.y - label.height / 2 + 15 + index * 15}">${xml(line)}</tspan>`).join("")}</text>`,
-      );
-    }
-  }
-  for (const node of nodes.filter((node) => !node.hidden)) {
-    const { x, y } = node.position;
-    parts.push(
-      `<g opacity="${node.data.dimmed ? 0.35 : 1}"><rect x="${x}" y="${y}" width="${ACCESS_WIDTH}" height="${ACCESS_HEIGHT}" rx="5" fill="white" stroke="${node.selected || node.data.pathState === "active" ? "#315e85" : "#64748b"}"/><rect x="${x + 1}" y="${y + 1}" width="${ACCESS_WIDTH - 2}" height="38" fill="#eef2f6"/><text x="${x + 12}" y="${y + 25}" font-size="13"><title>${xml(node.data.label)}</title>${xml(node.data.label.length > 37 ? node.data.label.slice(0, 36) + "…" : node.data.label)}</text><text x="${x + 12}" y="${y + 60}" font-size="11">${xml(node.data.kind)}</text>${node.data.summary.map((line, index) => `<text x="${x + 12}" y="${y + 82 + index * 20}" font-size="10"><title>${xml(line)}</title>${xml(line.length > 48 ? line.slice(0, 47) + "…" : line)}</text>`).join("")}</g>`,
-    );
-  }
+  parts.push(
+    ...edges.map((edge) => accessEdgeSvg(edge, byId)),
+    ...nodes.filter((node) => !node.hidden).map(accessNodeSvg),
+  );
   return parts.join("") + "</g></svg>";
+}
+function accessEdgeSvg(edge: AccessEdge, byId: Map<string, AccessNode>) {
+  const source = byId.get(edge.source),
+    target = byId.get(edge.target);
+  if (!source || !target || !edge.data) return "";
+  const path = [
+    {
+      x: source.position.x + ACCESS_WIDTH,
+      y: source.position.y + ACCESS_HEIGHT / 2,
+    },
+    ...(edge.data.route ?? []),
+    { x: target.position.x, y: target.position.y + ACCESS_HEIGHT / 2 },
+  ];
+  const points = path.map((point) => point.x + "," + point.y).join(" ");
+  const dashed = ["inactive", "restricted", "unknown"].includes(
+    edge.data.pathState,
+  )
+    ? 'stroke-dasharray="7 5"'
+    : "";
+  const line = `<polyline points="${points}" fill="none" stroke="${edge.data.highlighted ? "#315e85" : "#64748b"}" stroke-width="${edge.data.highlighted ? 3 : 1.5}" ${dashed} marker-end="url(#arrow)"/>`;
+  const label = edge.data.labelBox;
+  if (!label) return line;
+  const linePattern = new RegExp(
+    `.{1,${Math.max(12, Math.floor(label.width / 6))}}`,
+    "g",
+  );
+  const lines = [...edge.data.label.matchAll(linePattern)].map(
+    (match) => match[0],
+  );
+  const text = lines
+    .map(
+      (text, index) =>
+        `<tspan x="${label.x}" y="${label.y - label.height / 2 + 15 + index * 15}">${xml(text)}</tspan>`,
+    )
+    .join("");
+  return (
+    line +
+    `<rect x="${label.x - label.width / 2}" y="${label.y - label.height / 2}" width="${label.width}" height="${label.height}" fill="white"/><text text-anchor="middle" font-size="11">${text}</text>`
+  );
+}
+function accessNodeSvg(node: AccessNode) {
+  const { x, y } = node.position;
+  const summary = node.data.summary
+    .map(
+      (line, index) =>
+        `<text x="${x + 12}" y="${y + 82 + index * 20}" font-size="10"><title>${xml(line)}</title>${xml(line.length > 48 ? line.slice(0, 47) + "…" : line)}</text>`,
+    )
+    .join("");
+  return `<g opacity="${node.data.dimmed ? 0.35 : 1}"><rect x="${x}" y="${y}" width="${ACCESS_WIDTH}" height="${ACCESS_HEIGHT}" rx="5" fill="white" stroke="${node.selected || node.data.pathState === "active" ? "#315e85" : "#64748b"}"/><rect x="${x + 1}" y="${y + 1}" width="${ACCESS_WIDTH - 2}" height="38" fill="#eef2f6"/><text x="${x + 12}" y="${y + 25}" font-size="13"><title>${xml(node.data.label)}</title>${xml(node.data.label.length > 37 ? node.data.label.slice(0, 36) + "…" : node.data.label)}</text><text x="${x + 12}" y="${y + 60}" font-size="11">${xml(node.data.kind)}</text>${summary}</g>`;
 }

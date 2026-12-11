@@ -8,11 +8,11 @@ export function AccessAnalysisView({
   graph,
   onSelect,
   selection = { kind: "database" },
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   selection?: Selection;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   const [roleId, setRoleId] = useState(graph.access.effectiveRoleId),
     [objectId, setObjectId] = useState(
       graph.access.objects.find((object) => object.kind === "table")?.id ??
@@ -41,7 +41,7 @@ export function AccessAnalysisView({
       ))}
       <div className="tool-form">
         <label>
-          Role
+          <span>Role</span>
           <select
             className="form-select form-select-sm"
             value={roleId}
@@ -55,7 +55,7 @@ export function AccessAnalysisView({
           </select>
         </label>
         <label>
-          Object
+          <span>Object</span>
           <select
             className="form-select form-select-sm"
             value={objectId}
@@ -69,7 +69,7 @@ export function AccessAnalysisView({
           </select>
         </label>
         <label>
-          Privilege
+          <span>Privilege</span>
           <select
             className="form-select form-select-sm"
             value={privilege}
@@ -97,11 +97,7 @@ export function AccessAnalysisView({
         <>
           <p className="mt-3">
             <strong>Connected-user privilege check:</strong>{" "}
-            {result.effective === null
-              ? "Not evaluated for this account by this adapter"
-              : result.effective
-                ? "Yes"
-                : "No"}
+            {effectiveAccessText(result.effective)}
           </p>
           {result.superuser && (
             <p>This role is a superuser; object grants do not limit it.</p>
@@ -139,13 +135,7 @@ export function AccessAnalysisView({
           {graph.connection.adapter === "postgresql" && (
             <>
               <h4 className="mt-3">Row security</h4>
-              <p>
-                {result.rowSecurity
-                  ? result.rowSecurityBypassed
-                    ? "Row security is enabled, but this role can bypass it."
-                    : "Row security is enabled and may restrict rows. Permissive policies combine with OR; restrictive policies combine with AND. Missing applicable policies can deny row access."
-                  : "No enabled row security found for this relation."}
-              </p>
+              <p>{rowSecurityText(result)}</p>
               {result.policies.map((policy) => (
                 <div className="tool-list-row" key={policy.id}>
                   <button
@@ -173,4 +163,19 @@ export function AccessAnalysisView({
       )}
     </section>
   );
+}
+
+function effectiveAccessText(effective: boolean | null) {
+  if (effective === null)
+    return "Not evaluated for this account by this adapter";
+  return effective ? "Yes" : "No";
+}
+function rowSecurityText(
+  result: NonNullable<ReturnType<typeof explainAccess>>,
+) {
+  if (!result.rowSecurity)
+    return "No enabled row security found for this relation.";
+  if (result.rowSecurityBypassed)
+    return "Row security is enabled, but this role can bypass it.";
+  return "Row security is enabled and may restrict rows. Permissive policies combine with OR; restrictive policies combine with AND. Missing applicable policies can deny row access.";
 }

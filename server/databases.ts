@@ -29,7 +29,8 @@ export async function readDatabases(
   );
   const choices: DatabaseChoice[] = [];
   // Small sequential batches bound extra connections and always close probes.
-  for (let offset = 0; offset < names.length; offset += 3) {
+  async function readBatch(offset: number): Promise<void> {
+    if (offset >= names.length) return;
     const batch = await Promise.all(
       names.slice(offset, offset + 3).map(async (database) => {
         const client = databaseClient({
@@ -68,6 +69,8 @@ export async function readDatabases(
       }),
     );
     choices.push(...batch);
+    return readBatch(offset + 3);
   }
+  await readBatch(0);
   return databasesSchema.parse(choices);
 }

@@ -29,7 +29,7 @@ export function DatabaseDialog({
   onClose,
   onSelect,
   onLogin,
-}: Props) {
+}: Readonly<Props>) {
   const [databases, setDatabases] = useState<DatabaseChoice[]>([]);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -69,7 +69,7 @@ export function DatabaseDialog({
       <header className="database-picker-header">
         <h1 id="database-picker-title" className="h4 mb-0">
           <i className="bi bi-database me-2" aria-hidden="true" />
-          Databases
+          <span>Databases</span>
         </h1>
       </header>
       <div className="database-picker-body">

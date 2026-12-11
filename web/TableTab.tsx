@@ -20,7 +20,7 @@ import type { DatabaseGraph, Table } from "../shared/contracts.js";
 import type { Selection } from "./selection.js";
 import type { Grouping } from "./grouping.js";
 import { displayTablePath } from "./grouping.js";
-import { DataView } from "./DataView.js";
+import { TableDataView } from "./DataView.js";
 import { schemaTableColumns } from "./schemaTableColumns.js";
 type Column = Table["columns"][number];
 export function TableTab({
@@ -32,7 +32,7 @@ export function TableTab({
   onSelect,
   onOpenTable,
   referenceFilters,
-}: {
+}: Readonly<{
   table: Table;
   graph: DatabaseGraph;
   grouping: Grouping;
@@ -41,7 +41,7 @@ export function TableTab({
   onSelect: (selection: Selection) => void;
   onOpenTable: (tableId: string, filters: readonly TableFilter[]) => void;
   referenceFilters: readonly TableFilter[] | undefined;
-}) {
+}>) {
   const [view, setView] = useState<"schema" | "data">("data");
   const scope = useMemo<TableScope>(
     () => connectionTableScope(graph.connection),
@@ -130,7 +130,7 @@ export function TableTab({
         />
       </div>
       <div className="data-table-view" hidden={view !== "data"}>
-        <DataView
+        <TableDataView
           table={table}
           graph={graph}
           onOpenTable={onOpenTable}

@@ -1,3 +1,4 @@
+import { compareGraphKeys } from "./graphOrdering.js";
 import { canvasBounds } from "./canvasPacking.js";
 import {
   layoutAccessCanvas,
@@ -68,8 +69,8 @@ const AccessCard = memo(function AccessCard({
       </header>
       <div className="access-card-body">
         <span className="access-kind">{data.kind}</span>
-        {data.summary.map((line, index) => (
-          <span key={index} title={line}>
+        {data.summary.map((line) => (
+          <span key={line} title={line}>
             {line}
           </span>
         ))}
@@ -185,7 +186,7 @@ function AccessWorkspace({
   initialState,
   onState,
   onActions,
-}: Props) {
+}: Readonly<Props>) {
   const { zoom } = useViewport();
   const flow = useReactFlow<AccessNode, AccessEdge>(),
     initialized = useNodesInitialized();
@@ -239,13 +240,10 @@ function AccessWorkspace({
   const layoutKey = JSON.stringify([
     grouping,
     orientation,
-    [...hiddenGroups].sort(),
+    [...hiddenGroups].sort(compareGraphKeys),
   ]);
-  const context =
-    layoutKey +
-    (filteredPaths
-      ? "user:" + userId + (onlyActivePaths ? ":active" : ":all")
-      : "overview");
+  const userContext = "user:" + userId + (onlyActivePaths ? ":active" : ":all");
+  const context = layoutKey + (filteredPaths ? userContext : "overview");
   const focusedGroup =
     focusedGroupIntent?.context === context ? focusedGroupIntent.key : null;
   useEffect(() => {
@@ -259,14 +257,11 @@ function AccessWorkspace({
       model.nodes.map((node) => {
         const previous = old.find((item) => item.id === node.id),
           saved = overviewPositions.current.get(node.data.key);
-        return {
-          ...node,
-          position: filteredPaths
-            ? ((!changed ? previous?.position : undefined) ?? node.position)
-            : ((!changed ? previous?.position : undefined) ??
-              saved ??
-              node.position),
-        };
+        const previousPosition = changed ? undefined : previous?.position;
+        const fallbackPosition = filteredPaths
+          ? node.position
+          : (saved ?? node.position);
+        return { ...node, position: previousPosition ?? fallbackPosition };
       }),
     );
   }, [model, setNodes, context, filteredPaths, layoutKey]);
@@ -393,25 +388,12 @@ function AccessWorkspace({
       void flow.fitBounds(bounds, { padding: "10%", duration: 200 });
       return;
     }
-    if (selected || fitAll)
-      void flow.fitView({
-        nodes: fitAll
-          ? nodes.map((node) => ({ id: node.id }))
-          : selected
-            ? [
-                { id: selected.id },
-                ...edges
-                  .filter((edge) => edge.data?.highlighted)
-                  .flatMap((edge) => [
-                    { id: edge.source },
-                    { id: edge.target },
-                  ]),
-              ]
-            : [],
-        padding: "8%",
-        maxZoom: filteredPaths ? 1.2 : 0.95,
-        duration: 200,
-      });
+    void flow.fitView({
+      nodes: fitSelectionNodes(nodes, edges, selected, fitAll),
+      padding: "8%",
+      maxZoom: filteredPaths ? 1.2 : 0.95,
+      duration: 200,
+    });
   }, [
     selection,
     nodes,
@@ -425,20 +407,16 @@ function AccessWorkspace({
   ]);
   return (
     <div className="access-canvas-shell" data-overview={zoom < 0.3}>
-      <div className="access-canvas-context" role="status">
+      <output className="access-canvas-context d-block">
         <strong>Access</strong> · {model.context}
         {focusedGroup
           ? ` · Group: ${groups.find((group) => group.key === focusedGroup)?.label ?? ""}`
           : ""}
         <span>
-          {onlyActivePaths
-            ? model.edges.length
-              ? "Only confirmed active paths are shown."
-              : "No active access paths are visible in this metadata."
-            : "Solid highlight: active grants · Dashed: inactive, restricted or uncertain"}
+          {accessPathSummary(onlyActivePaths, model.edges.length)}
           {model.limited ? " · Metadata is incomplete" : ""}
         </span>
-      </div>
+      </output>
       <div
         className="access-canvas-flow"
         aria-label="Users, roles and permissions graph"
@@ -531,10 +509,33 @@ function AccessWorkspace({
     </div>
   );
 }
-export function AccessCanvas(props: Props) {
+export function AccessCanvas(props: Readonly<Props>) {
   return (
     <ReactFlowProvider>
       <AccessWorkspace {...props} />
     </ReactFlowProvider>
   );
+}
+
+function fitSelectionNodes(
+  nodes: AccessNode[],
+  edges: AccessEdge[],
+  selected: AccessNode | undefined,
+  fitAll: boolean,
+) {
+  if (fitAll) return nodes.map((node) => ({ id: node.id }));
+  if (!selected) return [];
+  return [
+    { id: selected.id },
+    ...edges
+      .filter((edge) => edge.data?.highlighted)
+      .flatMap((edge) => [{ id: edge.source }, { id: edge.target }]),
+  ];
+}
+function accessPathSummary(activeOnly: boolean, edgeCount: number) {
+  if (!activeOnly)
+    return "Solid highlight: active grants · Dashed: inactive, restricted or uncertain";
+  return edgeCount
+    ? "Only confirmed active paths are shown."
+    : "No active access paths are visible in this metadata.";
 }

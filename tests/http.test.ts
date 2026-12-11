@@ -130,3 +130,48 @@ test("login accepts an omitted or empty database while retaining strict database
     await app.close();
   }
 });
+
+test("request security hooks stop blocked requests and preserve synchronous endpoint responses", async () => {
+  const app = await createApp({
+    publicDirectory: "/nonexistent",
+    defaultServer: "test-server",
+  });
+  let handled = 0;
+  app.addHook("preHandler", (_request, _reply, done) => {
+    handled++;
+    done();
+  });
+  try {
+    const health = await app.inject({ url: "/api/health" });
+    assert.equal(health.statusCode, 200);
+    assert.deepEqual(health.json(), { status: "ok" });
+    const session = await app.inject({ url: "/api/session" });
+    assert.equal(session.statusCode, 200);
+    assert.deepEqual(session.json(), {
+      connection: null,
+      defaultServer: "test-server",
+    });
+    assert.equal(handled, 2);
+    const blocked = await app.inject({
+      method: "POST",
+      url: "/api/logout",
+      payload: {},
+    });
+    assert.equal(blocked.statusCode, 403);
+    assert.deepEqual(blocked.json(), {
+      message: "Request origin could not be verified.",
+    });
+    assert.equal(blocked.headers["cache-control"], "no-store");
+    assert.equal(handled, 2);
+    const allowed = await app.inject({
+      method: "POST",
+      url: "/api/logout",
+      headers: { "x-database-graph-request": "1" },
+      payload: {},
+    });
+    assert.equal(allowed.statusCode, 204);
+    assert.equal(handled, 3);
+  } finally {
+    await app.close();
+  }
+});

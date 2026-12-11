@@ -12,7 +12,7 @@ import {
 import { ColumnSettingsTable } from "./ColumnSettingsTable.js";
 import { loadColumnSettings, saveColumnSettings } from "./columnSettings.js";
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DataTable } from "@signalsafe/data-table/DataTable";
 import {
   DATA_MODE,
@@ -34,7 +34,7 @@ import {
   tableDataRequest,
 } from "./dataTableAdapter.js";
 import type { DataRow } from "./dataTableAdapter.js";
-export function DataView({
+export function TableDataView({
   table,
   graph,
   onOpenTable,
@@ -45,7 +45,7 @@ export function DataView({
   revision,
   caption,
   toolbarButtons,
-}: {
+}: Readonly<{
   table: Table;
   graph: DatabaseGraph;
   onOpenTable: (tableId: string, filters: readonly TableFilter[]) => void;
@@ -56,7 +56,7 @@ export function DataView({
   revision: string;
   caption: string;
   toolbarButtons: (showData: () => void, selected: boolean) => ReactNode;
-}) {
+}>) {
   const names = useMemo(
     () => table.columns.slice(0, 200).map((column) => column.name),
     [table.columns],
@@ -80,6 +80,11 @@ export function DataView({
   > | null>(null);
   const editingColumns = draft !== null;
   const [layoutRevision, setLayoutRevision] = useState(0);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (layoutRevision > 0)
+      settingsButton.current?.focus({ preventScroll: true });
+  }, [layoutRevision]);
   const config = useMemo<TableConfig<DataRow>>(
     () => ({
       id: "rows:" + table.id,
@@ -102,8 +107,10 @@ export function DataView({
           ...(setting?.sizing === "fixed" ? {} : { minWidth: 160 }),
           ...(setting?.sizing === "auto" ? { maxWidth: 480 } : {}),
           value: (row: DataRow) => row.values[index] ?? null,
-          format: (value: string | number | boolean | null) =>
-            value === null ? "NULL" : value === "" ? "(empty)" : String(value),
+          format: (value: string | number | boolean | null) => {
+            if (value === null) return "NULL";
+            return value === "" ? "(empty)" : String(value);
+          },
           render: (row: DataRow) => {
             const filters =
               foreignKey && referencedRowFilters(foreignKey, names, row.values);
@@ -198,7 +205,7 @@ export function DataView({
             title="Column settings"
             aria-label="Column settings"
             aria-pressed={draft !== null}
-            autoFocus={layoutRevision > 0}
+            ref={settingsButton}
             onClick={() =>
               setDraft(
                 draft ? null : loadColumnSettings(preferenceKey, names, "auto"),

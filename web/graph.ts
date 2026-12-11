@@ -3,17 +3,17 @@ import {
   paddedGroupBounds,
   GROUP_HEADER_SPACE,
 } from "./canvasGroupGeometry.js";
+import { compareGraphKeys } from "./graphOrdering.js";
 import { packCanvasGroups } from "./canvasPacking.js";
 import { filterAccess } from "./access.js";
 import { orthogonalRoute, routeLabel, routingPort } from "./routing.js";
 import type { Point, Obstacle, RouteLabel } from "./routing.js";
-import type { ForeignKey } from "../shared/contracts.js";
 import { tableGroups } from "./grouping.js";
 import type { Grouping, TableGroup } from "./grouping.js";
 import dagre from "@dagrejs/dagre";
 import { MarkerType } from "@xyflow/react";
 import type { Node, Edge } from "@xyflow/react";
-import type { DatabaseGraph, Table } from "../shared/contracts.js";
+import type { DatabaseGraph, Table, ForeignKey } from "../shared/contracts.js";
 export type TableNode = Node<
   {
     table: Table;
@@ -152,52 +152,63 @@ const TARGET_LAYOUT_ASPECT = 1.4;
 export function tableHeight(table: Table): number {
   return 64 + table.columns.length * ROW_HEIGHT;
 }
+function packTableGroup(
+  group: TableGroup,
+  orientation: GroupOrientation,
+  perLine: number,
+  origin: Point,
+) {
+  const nodes: TableNode[] = [];
+  let x = 0,
+    y = 0,
+    lineExtent = 0,
+    width = 0,
+    height = 0;
+  for (const [index, table] of group.tables.entries()) {
+    if (index > 0 && index % perLine === 0) {
+      if (orientation === "rows") {
+        y += lineExtent + TABLE_GAP;
+        x = 0;
+      } else {
+        x += TABLE_WIDTH + TABLE_GAP;
+        y = 0;
+      }
+      lineExtent = 0;
+    }
+    const nodeHeight = tableHeight(table);
+    nodes.push({
+      id: table.id,
+      type: "table",
+      position: { x: origin.x + x, y: origin.y + y },
+      width: TABLE_WIDTH,
+      data: { table },
+    });
+    width = Math.max(width, x + TABLE_WIDTH);
+    height = Math.max(height, y + nodeHeight);
+    if (orientation === "rows") {
+      x += TABLE_WIDTH + TABLE_GAP;
+      lineExtent = Math.max(lineExtent, nodeHeight);
+    } else y += nodeHeight + TABLE_GAP;
+  }
+  return { nodes, width, height };
+}
 function packGroups(
   groups: TableGroup[],
   orientation: GroupOrientation,
   perLine: number,
 ) {
   const nodes: TableNode[] = [];
-  let groupX = LAYOUT_MARGIN;
-  let groupY = LAYOUT_MARGIN + GROUP_CAPTION_SPACE;
-  let width = 0;
-  let height = 0;
+  let x = LAYOUT_MARGIN,
+    y = LAYOUT_MARGIN + GROUP_CAPTION_SPACE,
+    width = 0,
+    height = 0;
   for (const group of groups) {
-    let x = 0,
-      y = 0,
-      lineExtent = 0,
-      groupWidth = 0,
-      groupHeight = 0;
-    for (const [index, table] of group.tables.entries()) {
-      if (index > 0 && index % perLine === 0) {
-        if (orientation === "rows") {
-          y += lineExtent + TABLE_GAP;
-          x = 0;
-        } else {
-          x += TABLE_WIDTH + TABLE_GAP;
-          y = 0;
-        }
-        lineExtent = 0;
-      }
-      const nodeHeight = tableHeight(table);
-      nodes.push({
-        id: table.id,
-        type: "table",
-        position: { x: groupX + x, y: groupY + y },
-        width: TABLE_WIDTH,
-        data: { table },
-      });
-      groupWidth = Math.max(groupWidth, x + TABLE_WIDTH);
-      groupHeight = Math.max(groupHeight, y + nodeHeight);
-      if (orientation === "rows") {
-        x += TABLE_WIDTH + TABLE_GAP;
-        lineExtent = Math.max(lineExtent, nodeHeight);
-      } else y += nodeHeight + TABLE_GAP;
-    }
-    width = Math.max(width, groupX + groupWidth);
-    height = Math.max(height, groupY + groupHeight);
-    if (orientation === "rows") groupY += groupHeight + GROUP_GAP;
-    else groupX += groupWidth + GROUP_GAP;
+    const packed = packTableGroup(group, orientation, perLine, { x, y });
+    nodes.push(...packed.nodes);
+    width = Math.max(width, x + packed.width);
+    height = Math.max(height, y + packed.height);
+    if (orientation === "rows") y += packed.height + GROUP_GAP;
+    else x += packed.width + GROUP_GAP;
   }
   return { nodes, width, height };
 }
@@ -258,7 +269,7 @@ export function createNodes(
           "compact-grid-v1",
           layoutGrouping(grouping),
           orientation,
-          [...hiddenGroups].sort(),
+          [...hiddenGroups].sort(compareGraphKeys),
         ]),
       },
     }));
@@ -333,12 +344,9 @@ export function reflowGroups(
         ),
       ) - start;
     for (const node of members) shifts.set(node.id, cursor - start);
+    const collapsedExtent = axis === "y" ? 0 : TABLE_WIDTH;
     cursor +=
-      (hiddenGroups.has(group.key)
-        ? axis === "y"
-          ? 0
-          : TABLE_WIDTH
-        : extent) + GROUP_GAP;
+      (hiddenGroups.has(group.key) ? collapsedExtent : extent) + GROUP_GAP;
   }
   return nodes.map((node) => ({
     ...node,
@@ -350,7 +358,7 @@ export function reflowGroups(
       ...node.data,
       layoutKey: JSON.stringify([
         node.data.layoutKey,
-        [...hiddenGroups].sort(),
+        [...hiddenGroups].sort(compareGraphKeys),
       ]),
     },
   }));
@@ -359,6 +367,78 @@ export type Relationship = Edge<
   { foreignKey: ForeignKey; route?: Point[]; label?: RouteLabel },
   "relationship"
 >;
+interface RelationshipRouting {
+  obstacles: Obstacle[];
+  congestion: Map<string, number>;
+  labels: Obstacle[];
+  lane: number;
+}
+function columnPoint(
+  node: TableNode | undefined,
+  index: number,
+  side: "left" | "right",
+): Point | undefined {
+  if (!node) return undefined;
+  return {
+    x:
+      node.position.x +
+      (side === "right" ? (node.measured?.width ?? TABLE_WIDTH) : 0),
+    y: node.position.y + 39 + (index + 0.5) * ROW_HEIGHT,
+  };
+}
+function columnPort(
+  point: Point | undefined,
+  index: number,
+  side: "left" | "right",
+  routing: RelationshipRouting,
+) {
+  if (!point || index < 0) return undefined;
+  return routingPort(point, side, routing.obstacles, routing.lane);
+}
+function relationshipRoute(
+  sourceNode: TableNode | undefined,
+  targetNode: TableNode | undefined,
+  column: string,
+  target: string,
+  name: string,
+  routing: RelationshipRouting,
+) {
+  const reverse =
+    !!sourceNode &&
+    !!targetNode &&
+    sourceNode.position.x > targetNode.position.x;
+  const sourceIndex =
+    sourceNode?.data.table.columns.findIndex((item) => item.name === column) ??
+    -1;
+  const targetIndex =
+    targetNode?.data.table.columns.findIndex((item) => item.name === target) ??
+    -1;
+  const sourceSide = reverse ? "left" : "right",
+    targetSide = reverse ? "right" : "left";
+  const sourcePoint = columnPoint(sourceNode, sourceIndex, sourceSide),
+    targetPoint = columnPoint(targetNode, targetIndex, targetSide);
+  const sourcePort = columnPort(sourcePoint, sourceIndex, sourceSide, routing),
+    targetPort = columnPort(targetPoint, targetIndex, targetSide, routing);
+  const route =
+    sourcePort && targetPort
+      ? orthogonalRoute(
+          sourcePort,
+          targetPort,
+          routing.obstacles,
+          routing.lane++,
+          routing.congestion,
+        )
+      : [];
+  const labelPoints =
+    sourcePoint && targetPoint ? [sourcePoint, ...route, targetPoint] : route;
+  const label = routeLabel(
+    labelPoints,
+    routing.obstacles,
+    routing.labels,
+    name,
+  );
+  return { reverse, route, label };
+}
 export function createEdges(
   graph: DatabaseGraph,
   tables: Table[],
@@ -375,9 +455,12 @@ export function createEdges(
       width: node.measured?.width ?? TABLE_WIDTH,
       height: node.measured?.height ?? tableHeight(node.data.table),
     }));
-  const congestion = new Map<string, number>();
-  const labels: Obstacle[] = [];
-  let lane = 0;
+  const routing: RelationshipRouting = {
+    obstacles,
+    congestion: new Map(),
+    labels: [],
+    lane: 0,
+  };
   return graph.foreignKeys
     .filter((f) => ids.has(f.source) && ids.has(f.target))
     .flatMap((f) =>
@@ -385,87 +468,14 @@ export function createEdges(
         const target = f.targetColumns[index];
         if (target === undefined) throw new Error("Incomplete foreign key");
         const highlighted = f.source === selected || f.target === selected;
-        const sourceNode = byId.get(f.source),
-          targetNode = byId.get(f.target);
-        const reverse =
-          !!sourceNode &&
-          !!targetNode &&
-          sourceNode.position.x > targetNode.position.x;
-        const sourceIndex =
-          sourceNode?.data.table.columns.findIndex((c) => c.name === column) ??
-          -1;
-        const targetIndex =
-          targetNode?.data.table.columns.findIndex((c) => c.name === target) ??
-          -1;
-        const sourcePort =
-          sourceNode && sourceIndex >= 0
-            ? routingPort(
-                {
-                  x:
-                    sourceNode.position.x +
-                    (reverse ? 0 : (sourceNode.measured?.width ?? TABLE_WIDTH)),
-                  y:
-                    sourceNode.position.y +
-                    39 +
-                    (sourceIndex + 0.5) * ROW_HEIGHT,
-                },
-                reverse ? "left" : "right",
-                obstacles,
-                lane,
-              )
-            : undefined;
-        const targetPort =
-          targetNode && targetIndex >= 0
-            ? routingPort(
-                {
-                  x:
-                    targetNode.position.x +
-                    (reverse ? (targetNode.measured?.width ?? TABLE_WIDTH) : 0),
-                  y:
-                    targetNode.position.y +
-                    39 +
-                    (targetIndex + 0.5) * ROW_HEIGHT,
-                },
-                reverse ? "right" : "left",
-                obstacles,
-                lane,
-              )
-            : undefined;
-        const route =
-          sourcePort && targetPort
-            ? orthogonalRoute(
-                sourcePort,
-                targetPort,
-                obstacles,
-                lane++,
-                congestion,
-              )
-            : [];
-        const labelPoints =
-          sourceNode && targetNode
-            ? [
-                {
-                  x:
-                    sourceNode.position.x +
-                    (reverse ? 0 : (sourceNode.measured?.width ?? TABLE_WIDTH)),
-                  y:
-                    sourceNode.position.y +
-                    39 +
-                    (sourceIndex + 0.5) * ROW_HEIGHT,
-                },
-                ...route,
-                {
-                  x:
-                    targetNode.position.x +
-                    (reverse ? (targetNode.measured?.width ?? TABLE_WIDTH) : 0),
-                  y:
-                    targetNode.position.y +
-                    39 +
-                    (targetIndex + 0.5) * ROW_HEIGHT,
-                },
-              ]
-            : route;
-        const label = routeLabel(labelPoints, obstacles, labels, f.name);
+        const { reverse, route, label } = relationshipRoute(
+          byId.get(f.source),
+          byId.get(f.target),
+          column,
+          target,
+          f.name,
+          routing,
+        );
         return {
           id: f.id + ":" + index,
           source: f.source,

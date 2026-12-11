@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSiteThemeStyles } from "@signalsafe/content-editor-react/useSiteThemeStyles";
 export const THEMES = ["Sandstone", "Flatly", "Slate"] as const;
@@ -41,41 +41,44 @@ function savedAppearance() {
     return { theme: "Sandstone" as const, mode: "light" as const };
   }
 }
-export function AppearanceProvider({ children }: { children: ReactNode }) {
+function persist(nextTheme: Theme, nextMode: ColorMode) {
+  try {
+    localStorage.setItem(
+      "database-graph.appearance.v1",
+      JSON.stringify({ theme: nextTheme, mode: nextMode }),
+    );
+  } catch {
+    /* Theme still applies when browser storage is unavailable. */
+  }
+}
+export function AppearanceProvider({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   const [saved] = useState(savedAppearance);
   const [theme, setTheme] = useState<Theme>(saved.theme);
   const [mode, setMode] = useState<ColorMode>(saved.mode);
-  function persist(nextTheme: Theme, nextMode: ColorMode) {
-    try {
-      localStorage.setItem(
-        "database-graph.appearance.v1",
-        JSON.stringify({ theme: nextTheme, mode: nextMode }),
-      );
-    } catch {
-      /* Theme still applies when browser storage is unavailable. */
-    }
-  }
-  const changeTheme = (value: Theme) => {
-    setTheme(value);
-    persist(value, mode);
-  };
-  const changeMode = (value: ColorMode) => {
-    setMode(value);
-    persist(theme, value);
-  };
+  const value = useMemo(
+    () => ({
+      theme,
+      mode,
+      setTheme: (next: Theme) => {
+        setTheme(next);
+        persist(next, mode);
+      },
+      setMode: (next: ColorMode) => {
+        setMode(next);
+        persist(theme, next);
+      },
+    }),
+    [theme, mode],
+  );
   useSiteThemeStyles(
     theme,
     loadTheme,
     theme === "Slate" ? "dark" : "light",
     mode,
   );
-  return (
-    <context.Provider
-      value={{ theme, mode, setTheme: changeTheme, setMode: changeMode }}
-    >
-      {children}
-    </context.Provider>
-  );
+  return <context.Provider value={value}>{children}</context.Provider>;
 }
 export function useAppearance() {
   const appearance = useContext(context);

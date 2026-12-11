@@ -5,7 +5,11 @@ import {
 import { MYSQL_ACCESS_STATUS } from "./MysqlPermissionAnalysis.js";
 import { InspectorFrame } from "./InspectorFrame.js";
 import { InspectorAccordionItem } from "./InspectorAccordionItem.js";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type {
+  AccessObject,
+  DatabaseGraph,
+  DatabaseRole,
+} from "../shared/contracts.js";
 import type { Selection } from "./selection.js";
 import { Property } from "./Property.js";
 import {
@@ -20,7 +24,11 @@ interface Props {
   selection: Selection;
   onSelect: (selection: Selection) => void;
 }
-export function AccessProperties({ graph, selection, onSelect }: Props) {
+export function AccessProperties({
+  graph,
+  selection,
+  onSelect,
+}: Readonly<Props>) {
   const postgres = graph.connection.adapter === "postgresql";
   const role =
     selection.kind === "role"
@@ -40,109 +48,9 @@ export function AccessProperties({ graph, selection, onSelect }: Props) {
     <InspectorFrame identity={role?.id ?? object?.id ?? "permissions"}>
       <InspectorAccordionItem
         eventKey="properties"
-        title={
-          role
-            ? isDatabaseUser(role)
-              ? "User properties"
-              : "Role properties"
-            : "Permission properties"
-        }
+        title={accessPropertiesTitle(role)}
       >
-        {role ? (
-          <>
-            <Property label="Name" value={role.name} />
-            <Property label="Can log in" value={role.canLogin} />
-            {postgres ? (
-              <>
-                <Property
-                  label="Role inheritance attribute"
-                  value={role.inherit}
-                />
-                <Property label="Superuser" value={role.superuser} />
-                <Property
-                  label="Create databases"
-                  value={role.createDatabase}
-                />
-                <Property label="Create roles" value={role.createRole} />
-                <Property label="Replication" value={role.replication} />
-                <Property
-                  label="Bypass row security"
-                  value={role.bypassRowSecurity}
-                />
-                <Property
-                  label="Connection limit"
-                  value={
-                    role.connectionLimit !== null && role.connectionLimit < 0
-                      ? "Unlimited"
-                      : role.connectionLimit
-                  }
-                />
-              </>
-            ) : (
-              <>
-                <Property label="Role account" value={isDatabaseRole(role)} />
-                <Property label="Account locked" value={role.accountLocked} />
-                <Property
-                  label="Enabled in this session"
-                  value={
-                    graph.access.roles
-                      .find((item) => item.id === graph.access.effectiveRoleId)
-                      ?.usableRoleIds.includes(role.id) ?? false
-                  }
-                />
-              </>
-            )}
-            <p className="small text-body-secondary">
-              Roles and memberships belong to the database server. Object
-              permissions below cover this database’s visible catalog.
-            </p>
-            {role.superuser && (
-              <p className="small text-body-secondary">
-                Superuser access can bypass object grants and row security.
-              </p>
-            )}
-          </>
-        ) : object ? (
-          <>
-            <Property label="Name" value={object.name} />
-            <Property label="Kind" value={object.kind} />
-            <Property label="Schema" value={object.schema} />
-            {object.ownerRoleId && (
-              <Property
-                label="Owner"
-                value={roleName(graph, object.ownerRoleId)}
-              />
-            )}
-            {object.rowSecurityEnabled !== null && (
-              <>
-                <Property
-                  label="Row security enabled"
-                  value={object.rowSecurityEnabled}
-                />
-                <Property
-                  label="Row security forced"
-                  value={object.rowSecurityForced}
-                />
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <Property
-              label="Connected user"
-              value={roleName(graph, graph.access.effectiveRoleId)}
-            />
-            <Property
-              label="Users"
-              value={graph.access.roles.filter(isDatabaseUser).length}
-            />
-            <Property
-              label="Roles"
-              value={graph.access.roles.filter(isDatabaseRole).length}
-            />
-            <Property label="Objects" value={graph.access.objects.length} />
-          </>
-        )}
+        <AccessPropertyFields graph={graph} role={role} object={object} />
       </InspectorAccordionItem>
       {role && graph.provider.capabilities.memberships && (
         <InspectorAccordionItem title="Memberships" fields={false}>
@@ -250,11 +158,11 @@ export function ObjectPermissions({
   graph,
   objectIds,
   onSelect,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   objectIds: string[];
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   const grants = graph.access.grants.filter((grant) =>
     objectIds.includes(grant.objectId),
   );
@@ -392,6 +300,112 @@ export function ObjectPermissions({
           </p>
         </div>
       </InspectorAccordionItem>
+    </>
+  );
+}
+
+function accessPropertiesTitle(role: DatabaseRole | undefined) {
+  if (!role) return "Permission properties";
+  return isDatabaseUser(role) ? "User properties" : "Role properties";
+}
+function AccessPropertyFields({
+  graph,
+  role,
+  object,
+}: Readonly<{
+  graph: DatabaseGraph;
+  role: DatabaseRole | undefined;
+  object: AccessObject | undefined;
+}>) {
+  const postgres = graph.connection.adapter === "postgresql";
+  if (role)
+    return (
+      <>
+        <Property label="Name" value={role.name} />
+        <Property label="Can log in" value={role.canLogin} />
+        {postgres ? (
+          <>
+            <Property label="Role inheritance attribute" value={role.inherit} />
+            <Property label="Superuser" value={role.superuser} />
+            <Property label="Create databases" value={role.createDatabase} />
+            <Property label="Create roles" value={role.createRole} />
+            <Property label="Replication" value={role.replication} />
+            <Property
+              label="Bypass row security"
+              value={role.bypassRowSecurity}
+            />
+            <Property
+              label="Connection limit"
+              value={
+                role.connectionLimit !== null && role.connectionLimit < 0
+                  ? "Unlimited"
+                  : role.connectionLimit
+              }
+            />
+          </>
+        ) : (
+          <>
+            <Property label="Role account" value={isDatabaseRole(role)} />
+            <Property label="Account locked" value={role.accountLocked} />
+            <Property
+              label="Enabled in this session"
+              value={
+                graph.access.roles
+                  .find((item) => item.id === graph.access.effectiveRoleId)
+                  ?.usableRoleIds.includes(role.id) ?? false
+              }
+            />
+          </>
+        )}
+        <p className="small text-body-secondary">
+          Roles and memberships belong to the database server. Object
+          permissions below cover this database’s visible catalog.
+        </p>
+        {role.superuser && (
+          <p className="small text-body-secondary">
+            Superuser access can bypass object grants and row security.
+          </p>
+        )}
+      </>
+    );
+  if (object)
+    return (
+      <>
+        <Property label="Name" value={object.name} />
+        <Property label="Kind" value={object.kind} />
+        <Property label="Schema" value={object.schema} />
+        {object.ownerRoleId && (
+          <Property label="Owner" value={roleName(graph, object.ownerRoleId)} />
+        )}
+        {object.rowSecurityEnabled !== null && (
+          <>
+            <Property
+              label="Row security enabled"
+              value={object.rowSecurityEnabled}
+            />
+            <Property
+              label="Row security forced"
+              value={object.rowSecurityForced}
+            />
+          </>
+        )}
+      </>
+    );
+  return (
+    <>
+      <Property
+        label="Connected user"
+        value={roleName(graph, graph.access.effectiveRoleId)}
+      />
+      <Property
+        label="Users"
+        value={graph.access.roles.filter(isDatabaseUser).length}
+      />
+      <Property
+        label="Roles"
+        value={graph.access.roles.filter(isDatabaseRole).length}
+      />
+      <Property label="Objects" value={graph.access.objects.length} />
     </>
   );
 }

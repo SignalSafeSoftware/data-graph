@@ -40,9 +40,7 @@ export function tableDataRequest(
         value:
           filter.operator === "empty" || filter.operator === "notEmpty"
             ? ""
-            : filter.value == null
-              ? ""
-              : String(filter.value),
+            : String(filter.value ?? ""),
       };
     }),
   };

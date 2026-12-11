@@ -5,7 +5,7 @@ export function DataCellPreview({
   value,
   name,
   reference,
-}: {
+}: Readonly<{
   value: string | null;
   name: string;
   reference?: {
@@ -13,12 +13,13 @@ export function DataCellPreview({
     label: string;
     open: (tableId: string) => void;
   };
-}) {
+}>) {
   const [open, setOpen] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const container = useRef<HTMLSpanElement>(null);
   const content = useRef<HTMLSpanElement>(null);
-  const text = value === null ? "NULL" : value === "" ? "(empty)" : value;
+  let text = value ?? "NULL";
+  if (value === "") text = "(empty)";
   useLayoutEffect(() => {
     const element = container.current;
     const measure = () => {
@@ -73,11 +74,11 @@ function ValuePreview({
   name,
   value,
   onClose,
-}: {
+}: Readonly<{
   name: string;
   value: string;
   onClose: () => void;
-}) {
+}>) {
   const titleId = useId();
   let content = value;
   try {

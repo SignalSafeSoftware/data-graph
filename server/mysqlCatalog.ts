@@ -9,7 +9,25 @@ import type {
 import type { MetadataAdapter } from "./adapter.js";
 import type { DatabaseClient } from "./client.js";
 function value(row: Record<string, unknown>, key: string): string {
-  return row[key] === null || row[key] === undefined ? "" : String(row[key]);
+  const raw = row[key];
+  if (raw === null) return "";
+  switch (typeof raw) {
+    case "object":
+      return JSON.stringify(raw);
+    case "string":
+      return raw;
+    case "number":
+    case "bigint":
+    case "boolean":
+    case "symbol":
+      return raw.toString();
+    case "function":
+      return Function.prototype.toString.call(raw);
+    case "undefined":
+      return "";
+    default:
+      throw new Error("Unsupported MySQL catalog value.");
+  }
 }
 function number(row: Record<string, unknown>, key: string): number | null {
   const raw = row[key];
@@ -23,6 +41,190 @@ function relationId(schema: string, name: string) {
 function identifier(name: string) {
   return "`" + name.replaceAll("`", "``") + "`";
 }
+type CatalogRow = Record<string, unknown>;
+interface TableCatalog {
+  database: string;
+  columnRows: CatalogRow[];
+  indexRows: CatalogRow[];
+  constraintRows: CatalogRow[];
+  checks: CatalogRow[];
+  views: CatalogRow[];
+  visible: Set<string>;
+}
+function namedParts(rows: CatalogRow[], table: string, name: string) {
+  return rows.filter(
+    (item) =>
+      value(item, "tableName") === table && value(item, "name") === name,
+  );
+}
+function indexKind(name: string, first: CatalogRow): string {
+  if (name === "PRIMARY") return "PRIMARY KEY";
+  return number(first, "nonUnique") === 0 ? "UNIQUE INDEX" : "INDEX";
+}
+function tableIndexes(
+  name: string,
+  id: string,
+  rows: CatalogRow[],
+): Table["indexes"] {
+  const indexes: Table["indexes"] = [];
+  const names = new Set(
+    rows
+      .filter((row) => value(row, "tableName") === name)
+      .map((row) => value(row, "name")),
+  );
+  for (const indexName of names) {
+    const parts = namedParts(rows, name, indexName);
+    const first = parts[0];
+    if (!first) continue;
+    const columns = parts.map(
+      (part) => value(part, "columnName") || "Expression",
+    );
+    const definitionColumns = parts
+      .map(
+        (part) =>
+          identifier(value(part, "columnName")) +
+          (value(part, "collation") === "D" ? " DESC" : ""),
+      )
+      .join(", ");
+    indexes.push({
+      id: JSON.stringify([id, indexName]),
+      name: indexName,
+      columns,
+      method: value(first, "method"),
+      predicate: null,
+      unique: number(first, "nonUnique") === 0,
+      primary: indexName === "PRIMARY",
+      definition: `${indexKind(indexName, first)} ${identifier(indexName)} (${definitionColumns})`,
+    });
+  }
+  return indexes;
+}
+function constraintKind(kind: string): Table["constraints"][number]["kind"] {
+  if (kind === "PRIMARY KEY") return "primary key";
+  if (kind === "FOREIGN KEY") return "foreign key";
+  if (kind === "CHECK") return "check";
+  return "unique";
+}
+function constraintDefinition(
+  kind: string,
+  constraintName: string,
+  columns: string[],
+  parts: CatalogRow[],
+  first: CatalogRow,
+  checks: CatalogRow[],
+): string {
+  if (kind === "CHECK") {
+    const check = checks.find((item) => value(item, "name") === constraintName);
+    return `CHECK (${value(check ?? {}, "expression")})`;
+  }
+  if (kind === "FOREIGN KEY") {
+    const targetColumns = parts
+      .map((part) => identifier(value(part, "targetColumn")))
+      .join(", ");
+    return `FOREIGN KEY (${columns.map(identifier).join(", ")}) REFERENCES ${identifier(value(first, "targetTable"))} (${targetColumns}) ON DELETE ${value(first, "onDelete")} ON UPDATE ${value(first, "onUpdate")}`;
+  }
+  return `${kind} (${columns.map(identifier).join(", ")})`;
+}
+function tableConstraints(
+  name: string,
+  id: string,
+  catalog: TableCatalog,
+  foreignKeys: ForeignKey[],
+): Table["constraints"] {
+  const constraints: Table["constraints"] = [];
+  const names = new Set(
+    catalog.constraintRows
+      .filter((row) => value(row, "tableName") === name)
+      .map((row) => value(row, "name")),
+  );
+  for (const constraintName of names) {
+    const parts = namedParts(catalog.constraintRows, name, constraintName);
+    const first = parts[0];
+    if (!first) continue;
+    const kind = value(first, "kind");
+    const columns = parts
+      .map((part) => value(part, "columnName"))
+      .filter(Boolean);
+    const targetTable = value(first, "targetTable");
+    // Do not expose foreign-key endpoints outside this visible database snapshot.
+    if (
+      kind === "FOREIGN KEY" &&
+      (value(first, "targetSchema") !== catalog.database ||
+        !catalog.visible.has(targetTable))
+    )
+      continue;
+    const targetId =
+      kind === "FOREIGN KEY" ? relationId(catalog.database, targetTable) : null;
+    const definition = constraintDefinition(
+      kind,
+      constraintName,
+      columns,
+      parts,
+      first,
+      catalog.checks,
+    );
+    const constraintId = JSON.stringify([id, constraintName]);
+    constraints.push({
+      id: constraintId,
+      name: constraintName,
+      kind: constraintKind(kind),
+      columns,
+      definition,
+      deferrable: false,
+      initiallyDeferred: false,
+      validated: true,
+      referencedTableId: targetId,
+    });
+    if (targetId)
+      foreignKeys.push({
+        id: constraintId,
+        name: constraintName,
+        source: id,
+        target: targetId,
+        sourceColumns: columns,
+        targetColumns: parts.map((part) => value(part, "targetColumn")),
+        onDelete: value(first, "onDelete"),
+        onUpdate: value(first, "onUpdate"),
+        definition,
+      });
+  }
+  return constraints;
+}
+function catalogTable(
+  row: CatalogRow,
+  catalog: TableCatalog,
+  foreignKeys: ForeignKey[],
+): Table {
+  const name = value(row, "name");
+  const id = relationId(catalog.database, name);
+  const view = catalog.views.find((item) => value(item, "name") === name);
+  return {
+    id,
+    schema: catalog.database,
+    name,
+    kind: value(row, "kind") === "VIEW" ? "view" : "table",
+    comment: value(row, "comment") || null,
+    indexes: tableIndexes(name, id, catalog.indexRows),
+    constraints: tableConstraints(name, id, catalog, foreignKeys),
+    definition: value(view ?? {}, "definition") || null,
+    columns: catalog.columnRows
+      .filter((column) => value(column, "tableName") === name)
+      .map((column) => ({
+        name: value(column, "name"),
+        type: value(column, "dataType"),
+        nullable: value(column, "nullable") === "YES",
+        primaryKey: value(column, "keyType") === "PRI",
+        defaultValue:
+          column["defaultValue"] === null
+            ? null
+            : value(column, "defaultValue"),
+        comment: value(column, "comment") || null,
+        identity: value(column, "extra").includes("auto_increment") ? "d" : "",
+        generated: value(column, "generated"),
+      })),
+  };
+}
+
 export const mysqlAdapter: MetadataAdapter = {
   provider: {
     engine: "mysql",
@@ -100,135 +302,18 @@ export const mysqlAdapter: MetadataAdapter = {
       ).rows;
       const foreignKeys: ForeignKey[] = [];
       const visible = new Set(relationRows.map((row) => value(row, "name")));
-      const tables: Table[] = relationRows.map((row) => {
-        const name = value(row, "name"),
-          id = relationId(db, name);
-        const indexes: Table["indexes"] = [];
-        for (const indexName of new Set(
-          indexRows
-            .filter((item) => value(item, "tableName") === name)
-            .map((item) => value(item, "name")),
-        )) {
-          const parts = indexRows.filter(
-            (item) =>
-              value(item, "tableName") === name &&
-              value(item, "name") === indexName,
-          );
-          const first = parts[0];
-          if (!first) continue;
-          const columns = parts.map(
-            (part) => value(part, "columnName") || "Expression",
-          );
-          indexes.push({
-            id: JSON.stringify([id, indexName]),
-            name: indexName,
-            columns,
-            method: value(first, "method"),
-            predicate: null,
-            unique: number(first, "nonUnique") === 0,
-            primary: indexName === "PRIMARY",
-            definition: `${indexName === "PRIMARY" ? "PRIMARY KEY" : number(first, "nonUnique") === 0 ? "UNIQUE INDEX" : "INDEX"} ${identifier(indexName)} (${parts.map((part) => identifier(value(part, "columnName")) + (value(part, "collation") === "D" ? " DESC" : "")).join(", ")})`,
-          });
-        }
-        const constraints: Table["constraints"] = [];
-        for (const constraintName of new Set(
-          constraintRows
-            .filter((item) => value(item, "tableName") === name)
-            .map((item) => value(item, "name")),
-        )) {
-          const parts = constraintRows.filter(
-            (item) =>
-              value(item, "tableName") === name &&
-              value(item, "name") === constraintName,
-          );
-          const first = parts[0];
-          if (!first) continue;
-          const kind = value(first, "kind");
-          const columns = parts
-            .map((part) => value(part, "columnName"))
-            .filter(Boolean);
-          const targetTable = value(first, "targetTable"),
-            targetSchema = value(first, "targetSchema");
-          // Do not expose foreign-key endpoints outside this visible database snapshot.
-          if (
-            kind === "FOREIGN KEY" &&
-            (targetSchema !== db || !visible.has(targetTable))
-          )
-            continue;
-          const targetId =
-            kind === "FOREIGN KEY" ? relationId(db, targetTable) : null;
-          const definition =
-            kind === "CHECK"
-              ? `CHECK (${value(checks.find((item) => value(item, "name") === constraintName) ?? {}, "expression")})`
-              : kind === "FOREIGN KEY"
-                ? `FOREIGN KEY (${columns.map(identifier).join(", ")}) REFERENCES ${identifier(targetTable)} (${parts.map((part) => identifier(value(part, "targetColumn"))).join(", ")}) ON DELETE ${value(first, "onDelete")} ON UPDATE ${value(first, "onUpdate")}`
-                : `${kind} (${columns.map(identifier).join(", ")})`;
-          const normalized: Table["constraints"][number]["kind"] =
-            kind === "PRIMARY KEY"
-              ? "primary key"
-              : kind === "FOREIGN KEY"
-                ? "foreign key"
-                : kind === "CHECK"
-                  ? "check"
-                  : "unique";
-          const constraintId = JSON.stringify([id, constraintName]);
-          constraints.push({
-            id: constraintId,
-            name: constraintName,
-            kind: normalized,
-            columns,
-            definition,
-            deferrable: false,
-            initiallyDeferred: false,
-            validated: true,
-            referencedTableId: targetId,
-          });
-          if (targetId)
-            foreignKeys.push({
-              id: constraintId,
-              name: constraintName,
-              source: id,
-              target: targetId,
-              sourceColumns: columns,
-              targetColumns: parts.map((part) => value(part, "targetColumn")),
-              onDelete: value(first, "onDelete"),
-              onUpdate: value(first, "onUpdate"),
-              definition,
-            });
-        }
-        return {
-          id,
-          schema: db,
-          name,
-          kind: value(row, "kind") === "VIEW" ? "view" : "table",
-          comment: value(row, "comment") || null,
-          indexes,
-          constraints,
-          definition: views.find((view) => value(view, "name") === name)
-            ? value(
-                views.find((view) => value(view, "name") === name) ?? {},
-                "definition",
-              ) || null
-            : null,
-          columns: columnRows
-            .filter((column) => value(column, "tableName") === name)
-            .map((column) => ({
-              name: value(column, "name"),
-              type: value(column, "dataType"),
-              nullable: value(column, "nullable") === "YES",
-              primaryKey: value(column, "keyType") === "PRI",
-              defaultValue:
-                column["defaultValue"] === null
-                  ? null
-                  : value(column, "defaultValue"),
-              comment: value(column, "comment") || null,
-              identity: value(column, "extra").includes("auto_increment")
-                ? "d"
-                : "",
-              generated: value(column, "generated"),
-            })),
-        };
-      });
+      const catalog: TableCatalog = {
+        database: db,
+        columnRows,
+        indexRows,
+        constraintRows,
+        checks,
+        views,
+        visible,
+      };
+      const tables = relationRows.map((row) =>
+        catalogTable(row, catalog, foreignKeys),
+      );
       const routines = (
         await client.query(
           "SELECT ROUTINE_NAME name,ROUTINE_TYPE kind,ROUTINE_DEFINITION definition,DTD_IDENTIFIER returnsType,SECURITY_TYPE securityType FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=? ORDER BY ROUTINE_NAME",

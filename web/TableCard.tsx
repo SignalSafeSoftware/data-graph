@@ -6,6 +6,7 @@ import type { NodeProps } from "@xyflow/react";
 import type { TableNode } from "./graph.js";
 import { columnHandle } from "./graph.js";
 import { SchemaIcon } from "./SchemaIcon.js";
+import type { SchemaIconKind } from "./SchemaIcon.js";
 interface TableColorStyle extends CSSProperties {
   "--bs-body-bg"?: string;
   "--bs-body-color"?: string;
@@ -16,6 +17,7 @@ export const TableCard = memo(function TableCard({
   selected,
 }: NodeProps<TableNode>) {
   const { table } = data;
+  const icon = tableIcon(table.kind);
   const colors: TableColorStyle = {
     ...(data.groupColors?.background
       ? { "--bs-body-bg": data.groupColors.background }
@@ -34,15 +36,7 @@ export const TableCard = memo(function TableCard({
       aria-label={table.schema + "." + table.name}
     >
       <header className="table-heading" title={table.schema + "." + table.name}>
-        <SchemaIcon
-          kind={
-            table.kind === "view"
-              ? "view"
-              : table.kind === "materialized view"
-                ? "materializedView"
-                : "table"
-          }
-        />
+        <SchemaIcon kind={icon} />
         <strong>{data.displayName ?? table.name}</strong>
       </header>
       <div className="column-list">
@@ -115,3 +109,9 @@ export const TableCard = memo(function TableCard({
     </section>
   );
 });
+
+function tableIcon(kind: TableNode["data"]["table"]["kind"]): SchemaIconKind {
+  if (kind === "view") return "view";
+  if (kind === "materialized view") return "materializedView";
+  return "table";
+}

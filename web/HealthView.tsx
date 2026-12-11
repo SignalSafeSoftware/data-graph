@@ -7,10 +7,10 @@ import { healthFindings, formatBytes } from "./health.js";
 export function HealthView({
   graph,
   onSelect,
-}: {
+}: Readonly<{
   graph: DatabaseGraph;
   onSelect: (selection: Selection) => void;
-}) {
+}>) {
   if (!graph.provider.capabilities.health)
     return <p>Health statistics are not supported by this adapter.</p>;
   const findings = healthFindings(graph);
@@ -115,13 +115,7 @@ export function HealthView({
                   </td>
                   <td>{item.scans?.toLocaleString() ?? "Unknown"}</td>
                   <td>{formatBytes(item.sizeBytes)}</td>
-                  <td>
-                    {item.valid === null
-                      ? "Unknown"
-                      : item.valid
-                        ? "Yes"
-                        : "No"}
-                  </td>
+                  <td>{validityLabel(item.valid)}</td>
                 </tr>
               );
             })}
@@ -130,4 +124,9 @@ export function HealthView({
       </section>
     </TableThemeProvider>
   );
+}
+
+function validityLabel(valid: boolean | null): string {
+  if (valid === null) return "Unknown";
+  return valid ? "Yes" : "No";
 }

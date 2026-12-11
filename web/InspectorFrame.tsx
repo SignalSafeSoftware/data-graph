@@ -4,10 +4,10 @@ import { EditorPanel } from "@signalsafe/content-editor-react/EditorPanel";
 export function InspectorFrame({
   children,
   identity,
-}: {
+}: Readonly<{
   children: ReactNode;
   identity: string;
-}) {
+}>) {
   return (
     <aside
       className="content-editor-inspector database-editor-inspector"

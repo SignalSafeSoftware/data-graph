@@ -53,6 +53,75 @@ test("single-query boundaries respect quotes and comments and reject breakout at
     singleResultStatement("SELECT $x$) q; DELETE FROM x; --$x$", true),
   );
 });
+test("SQL boundary tokens preserve escaped quotes, dollar tags and dialect-specific comments", () => {
+  const quoted = [
+    "SELECT 'it''s;still' AS name",
+    'SELECT "a"";b" FROM "t"',
+    "SELECT `a``;b` FROM `t`",
+    "SELECT $body_1$); WITH x; $body_1$ AS value",
+    "SELECT named$tag$ AS name",
+    "/* before */ SELECT (1)",
+  ];
+  for (const sql of quoted) assert.equal(singleResultStatement(sql + ";"), sql);
+  assert.equal(
+    singleResultStatement("SELECT 1; /* trailing ; ) */"),
+    "SELECT 1",
+  );
+  assert.equal(
+    singleResultStatement("SELECT 1 # ignored ; )\n;", true),
+    "SELECT 1 # ignored ; )\n",
+  );
+  assert.equal(
+    singleResultStatement("SELECT 1-- comment\n;", true),
+    "SELECT 1-- comment\n",
+  );
+  for (const sql of [
+    "SELECT $tag$never closed",
+    "SELECT 1 /* unclosed",
+    "SELECT 1 /*M! executable */",
+    "SELECT 'back\\slash'",
+    'SELECT "unclosed',
+    "SELECT `unclosed",
+  ])
+    assert.throws(() => singleResultStatement(sql));
+});
+test("SQL results retain driver dates, binary bytes, JSON and scalar values", async () => {
+  const values = {
+    date: new Date("2026-01-02T03:04:05.000Z"),
+    bytes: Buffer.from([0, 127, 255]),
+    json: { name: "record", values: [1, true] },
+    big: 12345678901234567890n,
+    flag: false,
+    count: 42,
+    empty: null,
+    absent: undefined,
+  };
+  const result = await executeSql(
+    {
+      query: async () => ({
+        rows: [values],
+        fields: Object.keys(values).map((name) => ({ name })),
+      }),
+      connect: async () => {},
+      end: async () => {},
+      on: () => {},
+    },
+    fixture.connection,
+    "SELECT values",
+  );
+  assert.deepEqual(result.rows, [
+    [
+      "2026-01-02T03:04:05.000Z",
+      "007fff",
+      '{"name":"record","values":[1,true]}',
+      "12345678901234567890",
+      "false",
+      "42",
+      null,
+      null,
+    ],
+  ]);
+});
 test("SQL execution uses read-only transactions, bounded rows and rollback on failure", async () => {
   const calls: string[] = [];
   const client = {

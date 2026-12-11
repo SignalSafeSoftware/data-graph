@@ -7,13 +7,13 @@ export function WorkspaceView({
   state,
   update,
   onLoad,
-}: {
+}: Readonly<{
   library: Library;
   identity: string;
   state: WorkspaceState;
   update: (change: (library: Library) => Library) => boolean;
   onLoad: (state: WorkspaceState) => void;
-}) {
+}>) {
   const [name, setName] = useState("");
   return (
     <section aria-label="Saved workspaces">
@@ -24,7 +24,7 @@ export function WorkspaceView({
       </p>
       <div className="tool-form">
         <label>
-          Workspace name
+          <span>Workspace name</span>
           <input
             className="form-control form-control-sm"
             maxLength={100}
