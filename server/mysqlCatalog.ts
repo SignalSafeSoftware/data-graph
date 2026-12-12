@@ -12,12 +12,17 @@ function value(row: Record<string, unknown>, key: string): string {
   const raw = row[key];
   if (raw === null || raw === undefined) return "";
   switch (typeof raw) {
-    case "object":
-      return JSON.stringify(raw);
     case "function":
       return Function.prototype.toString.call(raw);
-    default:
+    case "string":
+      return raw;
+    case "number":
+    case "boolean":
+    case "bigint":
+    case "symbol":
       return raw.toString();
+    default:
+      return JSON.stringify(raw);
   }
 }
 function number(row: Record<string, unknown>, key: string): number | null {

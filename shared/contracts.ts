@@ -4,6 +4,8 @@ export const databaseAdapters = [
   { id: "postgresql", label: "PostgreSQL", defaultPort: 5432 },
   { id: "mysql", label: "MySQL / MariaDB", defaultPort: 3306 },
 ] as const;
+// eslint-disable-next-line no-control-regex -- Reject PostgreSQL startup-message NUL separators (CVE-2026-142201).
+const connectionIdentifierSchema = z.string().regex(/^[^\u0000]*$/u);
 export const loginSchema = z.strictObject({
   adapter: adapterSchema,
   host: z
@@ -13,8 +15,8 @@ export const loginSchema = z.strictObject({
     .max(253)
     .regex(/^[a-zA-Z0-9._:-]+$/),
   port: z.number().int().min(1).max(65535),
-  database: z.string().max(128).optional(),
-  username: z.string().min(1).max(128),
+  database: connectionIdentifierSchema.max(128).optional(),
+  username: connectionIdentifierSchema.min(1).max(128),
   password: z.string().max(4096),
   tls: z.enum(["disable", "verify-full"]),
 });
@@ -308,5 +310,5 @@ export const databaseChoiceSchema = z.strictObject({
 export type DatabaseChoice = z.infer<typeof databaseChoiceSchema>;
 export const databasesSchema = z.array(databaseChoiceSchema);
 export const selectDatabaseSchema = z.strictObject({
-  database: z.string().min(1).max(128),
+  database: connectionIdentifierSchema.min(1).max(128),
 });

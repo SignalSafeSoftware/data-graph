@@ -42,7 +42,7 @@ export interface AccessCanvasActions {
   layout: () => void;
   svg: () => string;
 }
-const AccessCard = memo(function AccessCard({
+export const AccessCard = memo(function AccessCard({
   data,
   selected,
 }: NodeProps<AccessNode>) {
@@ -85,7 +85,9 @@ const AccessCard = memo(function AccessCard({
     </section>
   );
 });
-const AccessLink = memo(function AccessLink(props: EdgeProps<AccessEdge>) {
+export const AccessLink = memo(function AccessLink(
+  props: EdgeProps<AccessEdge>,
+) {
   const data = props.data;
   if (!data) return null;
   const route = data.route ?? [];
@@ -517,7 +519,7 @@ export function AccessCanvas(props: Readonly<Props>) {
   );
 }
 
-function fitSelectionNodes(
+export function fitSelectionNodes(
   nodes: AccessNode[],
   edges: AccessEdge[],
   selected: AccessNode | undefined,

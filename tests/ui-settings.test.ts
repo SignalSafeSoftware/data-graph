@@ -18,7 +18,7 @@ import { emptyLibrary } from "../web/workspaces.js";
 import type { Library, WorkspaceState } from "../web/workspaces.js";
 import type { Grouping } from "../web/grouping.js";
 import { fixture } from "./fixtures.js";
-const { AppearanceProvider, useAppearance } =
+const { AppearanceProvider, useAppearance, loadTheme, THEMES } =
   await import("../web/Appearance.js");
 const clients: QueryClient[] = [];
 const originalStorage = Object.getOwnPropertyDescriptor(
@@ -84,6 +84,8 @@ const state: WorkspaceState = {
 };
 
 test("appearance restores saved settings, switches all themes and persists changes despite storage failures", async () => {
+  // Resolve real CSS modules before timing asynchronous palette application.
+  await Promise.all(THEMES.map(loadTheme));
   localStorage.setItem(
     "database-graph.appearance.v1",
     JSON.stringify({ theme: "Flatly", mode: "dark" }),

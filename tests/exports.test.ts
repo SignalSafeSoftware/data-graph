@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PDFDocument } from "pdf-lib";
+import { JSDOM } from "jsdom";
 import type { DatabaseGraph } from "../shared/contracts.js";
 import {
+  prepareCatalogExport,
   diagramPdf,
   diagramSvg,
   downloadFile,
@@ -70,7 +72,7 @@ test("SVG exports route endpoints, labels and escaped captions while omitting hi
   const value = scene();
   const first = value.nodes[0];
   assert.ok(first);
-  first.data.displayName = "Display & <name>";
+  first.data.displayName = 'Display & <name><script>alert("x")</script>';
   const hidden = value.nodes[2];
   assert.ok(hidden);
   hidden.hidden = true;
@@ -78,8 +80,22 @@ test("SVG exports route endpoints, labels and escaped captions while omitting hi
   const svg = diagramSvg(value);
   assert.match(svg, /Display &amp; &lt;name&gt;/);
   assert.match(svg, /Group &amp; &lt;one&gt;/);
-  assert.match(svg.replace(/<[^>]+>/g, ""), /&apos;quoted&apos;/);
+  assert.match(svg, /&apos;/);
   assert.match(svg, /&quot;name&quot;/);
+  const parsed = new JSDOM(svg, { contentType: "image/svg+xml" });
+  try {
+    assert.equal(parsed.window.document.querySelector("script"), null);
+    assert.ok(
+      parsed.window.document.documentElement.textContent?.includes("'quoted'"),
+    );
+    assert.ok(
+      parsed.window.document.documentElement.textContent?.includes(
+        first.data.displayName,
+      ),
+    );
+  } finally {
+    parsed.window.close();
+  }
   assert.match(svg, /points="2000,1582.5 1500,1582.5/);
   assert.match(svg, /-100,-50/);
   assert.doesNotMatch(svg, /Hidden marker/);
@@ -110,7 +126,17 @@ test("PDF export draws grouped relationships over readable tiles and rejects uns
     ),
   );
   const value = scene();
-  const bytes = await diagramPdf(value, font);
+  const artifact = await prepareCatalogExport("pdf", {
+    graph: fixture,
+    scene: value,
+    canvasMode: "relations",
+    accessSvg: () => "",
+    loadFont: async () => font,
+  });
+  assert.equal(artifact.filename, "database-diagram.pdf");
+  assert.equal(artifact.mediaType, "application/pdf");
+  assert.ok(artifact.data instanceof Uint8Array);
+  const bytes = artifact.data;
   const document = await PDFDocument.load(bytes);
   assert.equal(document.getTitle(), value.title);
   assert.ok(document.getPageCount() > 1);
@@ -369,4 +395,40 @@ test("downloads preserve text or binary content and release their object URLs af
     if (old) Object.defineProperty(globalThis, "document", old);
     else Reflect.deleteProperty(globalThis, "document");
   }
+});
+
+test("catalog exports preserve names, media types and selected access SVG without loading a PDF font", async () => {
+  let loads = 0;
+  const context = {
+    graph: fixture,
+    scene: scene(),
+    canvasMode: "relations" as const,
+    accessSvg: () => "<svg>access</svg>",
+    loadFont: async () => {
+      loads++;
+      return new Uint8Array();
+    },
+  };
+  for (const [format, filename, mediaType] of [
+    ["json", "database-schema.json", "application/json"],
+    ["svg", "database-diagram.svg", "image/svg+xml"],
+    ["sql", "database-schema.sql", "text/plain"],
+    ["markdown", "database-schema.md", "text/markdown"],
+  ] as const) {
+    const artifact = await prepareCatalogExport(format, context);
+    assert.equal(artifact.filename, filename);
+    assert.equal(artifact.mediaType, mediaType);
+    assert.equal(typeof artifact.data, "string");
+    assert.ok(artifact.data.length > 0);
+  }
+  const access = await prepareCatalogExport("svg", {
+    ...context,
+    canvasMode: "access",
+  });
+  assert.equal(access.data, "<svg>access</svg>");
+  await assert.rejects(
+    prepareCatalogExport("pdf", { ...context, canvasMode: "access" }),
+    /Choose SVG to export the access diagram/,
+  );
+  assert.equal(loads, 0);
 });

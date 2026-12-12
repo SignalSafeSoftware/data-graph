@@ -5,14 +5,9 @@ export function membershipPath(
   memberId: string,
   roleId: string,
 ): string[] | null {
-  const queue: [[string, string[]], ...[string, string[]][]] = [
-    [memberId, [memberId]],
-  ];
+  const queue: [string, string[]][] = [[memberId, [memberId]]];
   const visited = new Set<string>();
-  while (queue.length) {
-    const entry = queue.shift();
-    if (!entry) break;
-    const [current, path] = entry;
+  for (const [current, path] of queue) {
     if (current === roleId) return path;
     if (visited.has(current)) continue;
     visited.add(current);

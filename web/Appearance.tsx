@@ -12,7 +12,7 @@ interface Appearance {
   setMode: (mode: ColorMode) => void;
 }
 const context = createContext<Appearance | undefined>(undefined);
-async function loadTheme(theme: string): Promise<string> {
+export async function loadTheme(theme: string): Promise<string> {
   const loaders = {
     Sandstone: () => import("bootswatch/dist/sandstone/bootstrap.min.css?raw"),
     Flatly: () => import("bootswatch/dist/flatly/bootstrap.min.css?raw"),

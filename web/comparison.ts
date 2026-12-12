@@ -50,12 +50,10 @@ export function compareCatalogs(
   const left = catalog(before, after),
     right = catalog(after, before);
   const differences: SchemaDifference[] = [];
-  for (const key of new Set([...left.keys(), ...right.keys()])) {
+  for (const [key, item] of new Map([...left, ...right])) {
     const a = left.get(key),
       b = right.get(key);
     if (a?.value === b?.value) continue;
-    const item = b ?? a;
-    if (!item) continue;
     let change: SchemaDifference["change"] = "changed";
     if (!a) change = "added";
     else if (!b) change = "removed";

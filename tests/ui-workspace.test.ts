@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import type { DatabaseGraph } from "../shared/contracts.js";
+import type { Library } from "../web/workspaces.js";
 import { richGraph, workspaceState } from "./ui-fixtures.js";
 import {
   connectionKey,
@@ -43,6 +44,7 @@ function mount(
   graph: DatabaseGraph,
   state = workspaceState(),
   busy = false,
+  savedWorkspaces: Library["workspaces"] = [],
 ) {
   const identity = connectionKey(graph.connection);
   writeLibrary(localStorage, {
@@ -54,6 +56,7 @@ function mount(
         connectionKey: identity,
         state,
       },
+      ...savedWorkspaces,
     ],
   });
   const client = new QueryClient({
@@ -194,7 +197,7 @@ test("choosing relationships reveals collapsed groups and expands focused diagra
   state.schema = "reporting";
   state.selection = { kind: "table", tableId: "1" };
   state.focusKeys = [relationKey("reporting", "accounts")];
-  mount(context, graph, state);
+  const mounted = mount(context, graph, state);
   await click(screen.getByRole("button", { name: "Relationships" }));
   await click(screen.getByRole("button", { name: "Other tables / orders" }));
   assert.equal(screen.getByLabelText<HTMLInputElement>("Name").value, "orders");
@@ -257,6 +260,15 @@ test("choosing relationships reveals collapsed groups and expands focused diagra
     },
     { timeout: 3000 },
   );
+  mounted.rerender({ ...graph, tables: [], foreignKeys: [] });
+  await waitFor(() => {
+    assert.equal(document.querySelectorAll(".table-card").length, 0);
+    assert.equal(
+      screen.queryByRole("button", { name: "Focus Accounts group" }),
+      null,
+    );
+    assert.ok(screen.getByText("No visible relations"));
+  });
 });
 
 test("workspace PDF exports download a valid artifact and report unexpected failures without losing the workspace", async (context) => {
@@ -383,6 +395,83 @@ test("workspace applies a selected focused diagram with direct neighbors and per
         relationKey("public", "orders"),
       ]);
       assert.equal(saved.state.focusNeighbors, true);
+    },
+    { timeout: 3000 },
+  );
+});
+
+test("saved access filters can be cleared after their selected user disappears", async (context) => {
+  const state = workspaceState();
+  state.canvasMode = "access";
+  state.accessUserId = "removed-user";
+  state.onlyUserAccessPaths = true;
+  state.onlyActiveAccessPaths = true;
+  mount(context, richGraph(), state);
+  for (const name of [
+    "Selected user's access paths only",
+    "Active access paths only",
+  ]) {
+    await menu("Canvas");
+    const choice = screen.getByRole<HTMLButtonElement>("menuitemcheckbox", {
+      name,
+    });
+    assert.equal(choice.getAttribute("aria-checked"), "true");
+    assert.notEqual(choice.getAttribute("aria-disabled"), "true");
+    await click(choice);
+    await menu("Canvas");
+    const cleared = screen.getByRole<HTMLButtonElement>("menuitemcheckbox", {
+      name,
+    });
+    assert.equal(cleared.getAttribute("aria-checked"), "false");
+    assert.equal(cleared.getAttribute("aria-disabled"), "true");
+    await click(screen.getByRole("button", { name: "Layout" }));
+  }
+  await waitFor(
+    () => {
+      const saved = readLibrary(localStorage).workspaces.find((item) =>
+        item.id.startsWith("auto:"),
+      );
+      assert.ok(saved);
+      assert.equal(saved.state.onlyUserAccessPaths, false);
+      assert.equal(saved.state.onlyActiveAccessPaths, false);
+    },
+    { timeout: 3000 },
+  );
+});
+
+test("restoring a saved role view infers its access user when that preference is absent", async (context) => {
+  const graph = richGraph();
+  const identity = connectionKey(graph.connection);
+  mount(context, graph, workspaceState(), false, [
+    {
+      id: "legacy-role",
+      name: "Legacy role view",
+      connectionKey: identity,
+      state: {
+        ...workspaceState(),
+        canvasMode: "access",
+        selection: { kind: "role", roleId: "reader" },
+      },
+    },
+  ]);
+  await click(screen.getByRole("button", { name: "Tools" }));
+  await click(screen.getByRole("button", { name: "Workspaces" }));
+  const row = screen.getByText("Legacy role view").closest(".tool-list-row");
+  assert.ok(row instanceof HTMLElement);
+  await click(within(row).getByRole("button", { name: "Restore" }));
+  await screen.findByText("Workspace restored.");
+  await waitFor(
+    () => {
+      const restored = readLibrary(localStorage).workspaces.find(
+        (item) => item.id === "auto:" + identity,
+      );
+      assert.ok(restored);
+      assert.equal(restored.state.accessUserId, "reader");
+      assert.equal(restored.state.canvasMode, "access");
+      assert.deepEqual(restored.state.selection, {
+        kind: "role",
+        roleId: "reader",
+      });
     },
     { timeout: 3000 },
   );

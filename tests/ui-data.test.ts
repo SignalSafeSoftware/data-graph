@@ -301,6 +301,8 @@ test("table schema activation selects the clicked column and view changes close 
   fireEvent.click(within(data).getByRole("button", { name: "Show schema" }));
   const schema = document.querySelector<HTMLElement>(".schema-table-view");
   assert.ok(schema);
+  fireEvent.click(within(schema).getByRole("button", { name: "Show schema" }));
+  assert.equal(schema.hidden, false);
   const column = await within(schema).findByText("owner_id", { exact: true });
   fireEvent.click(column.closest(".ag-cell") ?? column);
   await waitFor(() => assert.equal(selected.length, 1));

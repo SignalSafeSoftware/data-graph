@@ -13,12 +13,17 @@ function cellText(value: NonNullable<unknown>): string {
   if (value instanceof Date) return value.toISOString();
   if (Buffer.isBuffer(value)) return Buffer.from(value).toString("hex");
   switch (typeof value) {
-    case "object":
-      return JSON.stringify(value);
     case "function":
       return Function.prototype.toString.call(value);
-    default:
+    case "string":
+      return value;
+    case "number":
+    case "boolean":
+    case "bigint":
+    case "symbol":
       return value.toString();
+    default:
+      return JSON.stringify(value);
   }
 }
 function cell(value: unknown, limit: number): string | null {

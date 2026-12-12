@@ -41,11 +41,7 @@ export function defaultGrouping(tables: Table[]): Grouping {
         return index > 0 ? [table.name.slice(0, index + 1)] : [];
       }),
     ),
-  ].sort((a, b) => {
-    if (a < b) return -1;
-    if (a > b) return 1;
-    return 0;
-  });
+  ].sort();
   return {
     enabled: true,
     rules: prefixes.map((prefix) => ({

@@ -179,6 +179,15 @@ test("layout controls keep grouping, schemas, focus and exports consistent", asy
   await click(screen.getByRole("button", { name: "Fit all" }));
   await click(screen.getByRole("button", { name: "Layout" }));
   await click(screen.getByText("Focused diagrams", { exact: true }));
+  const focused = await screen.findByRole("dialog");
+  const closeFocused = focused.querySelector<HTMLButtonElement>(
+    'button[aria-label="Close"]',
+  );
+  assert.ok(closeFocused);
+  await click(closeFocused);
+  await waitFor(() => assert.equal(focused.isConnected, false));
+  await click(screen.getByRole("button", { name: "Layout" }));
+  await click(screen.getByText("Focused diagrams", { exact: true }));
   await screen.findByRole("dialog");
   await click(screen.getByRole("button", { name: "Show all tables" }));
   await screen.findByText("Showing all tables.");

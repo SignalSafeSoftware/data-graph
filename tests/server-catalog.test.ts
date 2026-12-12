@@ -112,6 +112,7 @@ test("MySQL catalog normalization preserves engine values, unknown sizes and vis
   const callable = () => "catalog";
   const values: unknown[] = [
     { nested: true },
+    42,
     10n,
     false,
     Symbol("catalog"),
@@ -224,6 +225,7 @@ test("MySQL catalog normalization preserves engine values, unknown sizes and vis
     result.tables[0]?.columns.map((column) => column.defaultValue),
     [
       '{"nested":true}',
+      "42",
       "10",
       "false",
       "Symbol(catalog)",

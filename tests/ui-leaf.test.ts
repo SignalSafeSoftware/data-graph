@@ -535,3 +535,39 @@ test("a resize notification queued before unmount safely ignores cleared cell co
     globalThis.ResizeObserver = originalObserver;
   }
 });
+
+test("login submission treats omitted text controls as empty and clears credentials", async () => {
+  const submitted: unknown[] = [];
+  render(
+    h(Login, {
+      defaultServer: "localhost",
+      busy: false,
+      error: "",
+      onLogin: async (input) => {
+        submitted.push(input);
+      },
+    }),
+  );
+  for (const name of ["Server", "Database", "Username"]) {
+    screen.getByLabelText<HTMLInputElement>(name).disabled = true;
+  }
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "secret" },
+  });
+  const form = screen
+    .getByRole("button", { name: /Connect & explore/ })
+    .closest("form");
+  assert.ok(form);
+  fireEvent.submit(form);
+  await waitFor(() => assert.equal(submitted.length, 1));
+  assert.deepEqual(submitted[0], {
+    adapter: "postgresql",
+    host: "",
+    port: 5432,
+    database: "",
+    username: "",
+    password: "secret",
+    tls: "disable",
+  });
+  assert.equal(screen.getByLabelText<HTMLInputElement>("Password").value, "");
+});

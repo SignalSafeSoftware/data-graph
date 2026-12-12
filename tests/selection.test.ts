@@ -28,3 +28,48 @@ test("a removed column falls back to its table; a removed table falls back to th
     { kind: "database" },
   );
 });
+
+test("existing supported indexes and constraints retain their exact selected identity", () => {
+  const table = fixture.tables[0];
+  assert.ok(table);
+  const graph: typeof fixture = {
+    ...fixture,
+    tables: [
+      {
+        ...table,
+        indexes: [
+          {
+            id: "index",
+            name: "index",
+            definition: "CREATE INDEX index",
+            columns: ["id"],
+            unique: false,
+            method: "btree",
+            predicate: null,
+            primary: false,
+          },
+        ],
+      },
+    ],
+  };
+  const selection = {
+    kind: "index",
+    tableId: table.id,
+    objectId: "index",
+  } as const;
+  assert.deepEqual(resolveSelection(graph, selection), selection);
+});
+
+test("canvas reselection preserves an existing inspector and different table selection resets its scope", async () => {
+  const { selectCanvasTable } = await import("../web/selection.js");
+  const previous = { kind: "column", tableId: "1", column: "id" } as const;
+  assert.equal(selectCanvasTable(previous, "1"), previous);
+  assert.deepEqual(selectCanvasTable(previous, "2"), {
+    kind: "table",
+    tableId: "2",
+  });
+  assert.deepEqual(selectCanvasTable({ kind: "database" }, "1"), {
+    kind: "table",
+    tableId: "1",
+  });
+});

@@ -21,13 +21,8 @@ import type { NavigationHistory } from "./history.js";
 import { focusTableIds, relationKey, selectionLabel } from "./catalog.js";
 import { ExplorerTools, TOOL_NAMES } from "./ExplorerTools.js";
 import type { Tool } from "./ExplorerTools.js";
-import {
-  downloadFile,
-  diagramSvg,
-  diagramPdf,
-  schemaSql,
-  schemaMarkdown,
-} from "./exports.js";
+import { downloadFile, prepareCatalogExport } from "./exports.js";
+import type { CatalogExportFormat } from "./exports.js";
 import fontUrl from "@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url";
 import {
   EditorSubmenu,
@@ -89,7 +84,11 @@ import {
   visibleTables,
 } from "./graph.js";
 import type { GroupOrientation, TableNode } from "./graph.js";
-import { resolveSelection, selectionKey } from "./selection.js";
+import {
+  resolveSelection,
+  selectionKey,
+  selectCanvasTable,
+} from "./selection.js";
 import type { Selection } from "./selection.js";
 const nodeTypes = { table: TableCard };
 const edgeTypes = { relationship: RelationshipEdge };
@@ -102,7 +101,7 @@ interface Props {
   onLogout: () => void;
   onChangeDatabase: () => void;
 }
-function selectionBreadcrumbLabel(
+export function selectionBreadcrumbLabel(
   graph: DatabaseGraph,
   selection: Selection,
   table: Table | undefined,
@@ -485,11 +484,7 @@ function Workspace({
       const selectionChanges = changes.getByType("select");
       const picked = selectionChanges.find((c) => c.selected);
       if (picked)
-        setSelection((previous) =>
-          "tableId" in previous && previous.tableId === picked.id
-            ? previous
-            : { kind: "table", tableId: picked.id },
-        );
+        setSelection((previous) => selectCanvasTable(previous, picked.id));
       else if (
         selectionChanges.some((c) => !c.selected && c.id === selectedTableId)
       )
@@ -662,9 +657,7 @@ function Workspace({
         : "Showing all tables.",
     );
   }
-  async function exportCatalog(
-    format: "json" | "svg" | "pdf" | "sql" | "markdown",
-  ) {
+  async function exportCatalog(format: CatalogExportFormat) {
     setExporting(true);
     setNotice("");
     try {
@@ -674,42 +667,19 @@ function Workspace({
         edges,
         groups: frames,
       };
-      if (format === "json")
-        downloadFile(
-          "database-schema.json",
-          JSON.stringify(graph, null, 2),
-          "application/json",
-        );
-      if (format === "svg")
-        downloadFile(
-          "database-diagram.svg",
-          canvasMode === "access"
-            ? (accessActions.current?.svg() ?? "")
-            : diagramSvg(scene),
-          "image/svg+xml",
-        );
-      if (format === "pdf") {
-        if (canvasMode === "access")
-          throw new Error(
-            "Choose SVG to export the access diagram. PDF exports are available for table diagrams.",
-          );
-        const response = await fetch(fontUrl);
-        if (!response.ok)
-          throw new Error("The export font could not be loaded.");
-        downloadFile(
-          "database-diagram.pdf",
-          await diagramPdf(scene, new Uint8Array(await response.arrayBuffer())),
-          "application/pdf",
-        );
-      }
-      if (format === "sql")
-        downloadFile("database-schema.sql", schemaSql(graph), "text/plain");
-      if (format === "markdown")
-        downloadFile(
-          "database-schema.md",
-          schemaMarkdown(graph),
-          "text/markdown",
-        );
+      const artifact = await prepareCatalogExport(format, {
+        graph,
+        scene,
+        canvasMode,
+        accessSvg: () => accessActions.current?.svg() ?? "",
+        loadFont: async () => {
+          const response = await fetch(fontUrl);
+          if (!response.ok)
+            throw new Error("The export font could not be loaded.");
+          return new Uint8Array(await response.arrayBuffer());
+        },
+      });
+      downloadFile(artifact.filename, artifact.data, artifact.mediaType);
       setNotice("Export prepared.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Export failed.");

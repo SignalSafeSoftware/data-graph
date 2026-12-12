@@ -246,7 +246,23 @@ test("access canvas group focus isolates paths and layout actions restore the ov
   const actions = registered.at(-1);
   assert.ok(actions);
   assert.match(actions.svg(), />Accounts</);
-  act(() => actions.fit());
+  const refreshed = structuredClone(graph);
+  refreshed.access.objects = [];
+  refreshed.access.grants = [];
+  refreshed.access.effectivePrivileges = [];
+  view.rerender(h(AccessCanvas, { ...props, graph: refreshed }));
+  assert.equal(
+    screen.queryByRole("button", { name: "Focus Accounts group" }),
+    null,
+  );
+  assert.doesNotMatch(
+    document.querySelector(".access-canvas-context")?.textContent ?? "",
+    /Group: Accounts|undefined/,
+  );
+  const refreshedActions = registered.at(-1);
+  assert.ok(refreshedActions);
+  assert.match(refreshedActions.svg(), /<svg/);
+  act(() => refreshedActions.fit());
   assert.doesNotMatch(
     document.querySelector(".access-canvas-context")?.textContent ?? "",
     /Group: Accounts/,

@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Selection } from "../web/selection.js";
 import { HealthView } from "../web/HealthView.js";
 import { DependencyView } from "../web/DependencyView.js";
+import { DependencyItems } from "../web/DependencyPanel.js";
 import { AccessAnalysisView } from "../web/AccessAnalysisView.js";
 import { richGraph } from "./ui-fixtures.js";
 import { fixture } from "./fixtures.js";
@@ -210,4 +211,23 @@ test("access analysis handles empty catalogs, non-table defaults and restrictive
     createElement(AccessAnalysisView, { graph: table, onSelect: () => {} }),
   );
   assert.ok(screen.getByText(/SELECT · Restrictive/));
+});
+
+test("direct dependency links navigate to their declared entity", () => {
+  const graph = richGraph();
+  const selected: Selection[] = [];
+  const dependency = graph.dependencies[0];
+  assert.ok(dependency);
+  const view = render(
+    createElement(DependencyItems, {
+      graph,
+      entityId: dependency.source,
+      onSelect: (value) => selected.push(value),
+    }),
+  );
+  const button = view.container.querySelector("button");
+  assert.ok(button);
+  fireEvent.click(button);
+  assert.equal(selected.length, 1);
+  assert.notEqual(selected[0]?.kind, "database");
 });
