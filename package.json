@@ -37,7 +37,7 @@
     "@signalsafe/data-table": "file:vendor/signalsafe-data-table-0.1.10.tgz",
     "@signalsafe/tree-spec-editor-core": "0.2.8",
     "@signalsafe/tree-spec-editor-theme-bootstrap": "0.3.21",
-    "@tanstack/react-query": "5.108.1",
+    "@tanstack/react-query": "5.108.7",
     "@xyflow/react": "13.0.3",
     "ag-grid-community": "36.3.0",
     "ag-grid-react": "36.3.0",
