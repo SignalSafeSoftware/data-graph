@@ -3,6 +3,7 @@ import type { Connection } from "mysql2/promise";
 import { z } from "zod";
 import type { Login } from "../shared/contracts.js";
 import type { DatabaseClient } from "./client.js";
+const MYSQL_QUERY_TIMEOUT_MS = 15000;
 const rowsSchema = z.array(z.record(z.string(), z.unknown()));
 export class MysqlClient implements DatabaseClient {
   private connection: Connection | undefined;
@@ -35,11 +36,19 @@ export class MysqlClient implements DatabaseClient {
   }
   async query(sql: string, values: unknown[] = []) {
     if (!this.connection) throw new Error("Connection is closed");
-    const [result, fields] = await this.connection.query({
-      sql,
-      values,
-      timeout: 15000,
-    });
+    // Bind data through the binary protocol, independent of SQL string-escape modes.
+    // Unparameterized metadata and console statements retain text-protocol support.
+    const [result, fields] = values.length
+      ? await this.connection.execute({
+          sql,
+          values,
+          timeout: MYSQL_QUERY_TIMEOUT_MS,
+        })
+      : await this.connection.query({
+          sql,
+          values,
+          timeout: MYSQL_QUERY_TIMEOUT_MS,
+        });
     return {
       rows: Array.isArray(result) ? rowsSchema.parse(result) : [],
       fields: fields?.map((field) => ({ name: field.name })) ?? [],
