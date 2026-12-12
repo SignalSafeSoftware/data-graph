@@ -4,6 +4,7 @@ import {
   resolveGroupColors,
 } from "./groupColors.js";
 import { z } from "zod";
+import { compareGraphKeys } from "./graphOrdering.js";
 import type { Connection, Table } from "../shared/contracts.js";
 
 const ruleSchema = z.strictObject({
@@ -41,7 +42,7 @@ export function defaultGrouping(tables: Table[]): Grouping {
         return index > 0 ? [table.name.slice(0, index + 1)] : [];
       }),
     ),
-  ].sort();
+  ].sort(compareGraphKeys);
   return {
     enabled: true,
     rules: prefixes.map((prefix) => ({

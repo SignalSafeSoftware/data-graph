@@ -45,7 +45,7 @@ test("prefix groups use longest matches and preserve every table once", () => {
     tables,
   );
 });
-test("default rules infer prefixes, and editable rules reject ambiguous or empty prefixes", () => {
+test("default rules infer prefixes in canonical order, and editable rules reject ambiguous or empty prefixes", () => {
   const base = fixture.tables[0];
   assert.ok(base);
   assert.deepEqual(
@@ -53,9 +53,11 @@ test("default rules infer prefixes, and editable rules reject ambiguous or empty
       { ...base, name: "content_course" },
       { ...base, name: "content_lesson" },
       { ...base, name: "account_session" },
+      { ...base, name: "Zebra_item" },
       { ...base, name: "standalone" },
     ]).rules,
     [
+      { prefix: "Zebra_", label: "Zebra" },
       { prefix: "account_", label: "Account" },
       { prefix: "content_", label: "Content" },
     ],
