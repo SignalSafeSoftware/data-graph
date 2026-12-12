@@ -58,3 +58,67 @@ test("login failures and ordinary query errors do not expire the editor session"
   }
   assert.deepEqual(failures, []);
 });
+
+test("requests preserve transport method, credentials, cancellation and strict result validation", async (t) => {
+  const calls: { input: unknown; init: RequestInit | undefined }[] = [];
+  let response = Response.json({ count: 2 });
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: unknown, init?: RequestInit) => {
+      calls.push({ input, init });
+      return response;
+    },
+  );
+  const schema = z.strictObject({ count: z.number().int() });
+  const controller = new AbortController();
+  assert.deepEqual(
+    await request("schema", schema, undefined, controller.signal),
+    { count: 2 },
+  );
+  assert.deepEqual(calls[0], {
+    input: "/api/schema",
+    init: {
+      method: "GET",
+      credentials: "same-origin",
+      headers: {},
+      signal: controller.signal,
+    },
+  });
+  response = new Response(null, { status: 204 });
+  assert.equal(await request("logout", z.null(), {}), null);
+  assert.deepEqual(calls[1], {
+    input: "/api/logout",
+    init: {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Database-Graph-Request": "1",
+      },
+      body: "{}",
+    },
+  });
+  response = Response.json({ count: "invalid" });
+  await assert.rejects(request("schema", schema), z.ZodError);
+});
+
+test("malformed error responses get a safe fallback and unknown failures get useful messages", async (t) => {
+  const { message } = await import("../web/api.js");
+  for (const response of [
+    new Response("not JSON", { status: 400 }),
+    Response.json({ detail: "private" }, { status: 400 }),
+  ]) {
+    t.mock.method(globalThis, "fetch", async () => response);
+    await assert.rejects(request("sql", z.unknown()), {
+      message: "The server could not complete the request.",
+      status: 400,
+    });
+    t.mock.restoreAll();
+  }
+  assert.equal(
+    message(new Error("Database unavailable")),
+    "Database unavailable",
+  );
+  assert.equal(message(null), "Something went wrong. Try again.");
+});

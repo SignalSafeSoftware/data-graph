@@ -288,16 +288,20 @@ interface RouteSegment {
   length: number;
 }
 function routeSegments(points: Point[]): RouteSegment[] {
-  const simplified = simplifyRoute(points);
-  return simplified
-    .slice(1)
-    .flatMap((b, index) => {
-      const a = simplified[index];
-      return a
-        ? [{ a, b, length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y) }]
-        : [];
-    })
-    .sort((a, b) => b.length - a.length);
+  const segments: RouteSegment[] = [];
+  let previous: Point | undefined;
+  for (const b of simplifyRoute(points)) {
+    if (previous) {
+      const a = previous;
+      segments.push({
+        a,
+        b,
+        length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y),
+      });
+    }
+    previous = b;
+  }
+  return segments.sort((a, b) => b.length - a.length);
 }
 function labelBox({ x, y }: Point, width: number, height: number): Obstacle {
   return { x: x - width / 2, y: y - height / 2, width, height };

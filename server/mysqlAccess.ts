@@ -137,12 +137,11 @@ async function readMemberships(
     ).rows;
   const memberships: DatabaseAccess["memberships"] = [];
   for (const edge of edges) {
-    const member =
+    const member: [string, string] =
       "memberAccount" in edge
         ? parseGrantee(text(edge, "memberAccount"))
         : [text(edge, "memberUser"), text(edge, "memberHost")];
     const [user, host] = member;
-    if (user === undefined || host === undefined) continue;
     const memberRole = registry.ensure(user, host);
     const role = registry.ensure(
       text(edge, "roleUser"),

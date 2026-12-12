@@ -281,3 +281,158 @@ test("mandatory roles require activation and unsupported MariaDB deny rules cann
     "unknown",
   );
 });
+
+test("effective analysis reports incomplete snapshots and role-only defaults without assuming live roles", () => {
+  for (const [roleId, objectId] of [
+    ["missing", "t"],
+    ["u", "missing"],
+  ]) {
+    assert.equal(
+      analyzeMysqlPermission(access, roleId ?? "", objectId ?? "", "SELECT")
+        .status,
+      "unknown",
+    );
+  }
+  const withoutMetadata = structuredClone(access);
+  delete withoutMetadata.mysqlAnalysis;
+  assert.equal(
+    analyzeMysqlPermission(withoutMetadata, "u", "t", "SELECT").status,
+    "unknown",
+  );
+  const value = structuredClone(access);
+  assert.ok(value.mysqlAnalysis);
+  value.mysqlAnalysis.defaultsComplete = false;
+  value.mysqlAnalysis.membershipsComplete = false;
+  const incomplete = analyzeMysqlPermission(
+    value,
+    "other",
+    "t",
+    "SELECT",
+    "defaults",
+  );
+  assert.equal(incomplete.status, "unknown");
+  assert.ok(incomplete.notes.some((note) => note.startsWith("Login defaults")));
+  const contents = analyzeMysqlPermission(
+    value,
+    "r",
+    "t",
+    "SELECT",
+    "defaults",
+  );
+  assert.equal(contents.context, "Role contents");
+  assert.equal(contents.status, "allowed");
+});
+
+test("PUBLIC, mandatory, column-only and global exception grants retain distinct explanations", () => {
+  const value = structuredClone(access);
+  assert.ok(value.mysqlAnalysis);
+  value.mysqlAnalysis.mandatoryRoleIds = ["other"];
+  value.mysqlAnalysis.activateAllOnLogin = true;
+  value.mysqlAnalysis.restrictions = [
+    { roleId: "u", database: "demo", privileges: ["SELECT"] },
+  ];
+  value.grants = [
+    {
+      id: "public",
+      objectId: "t",
+      granteeId: null,
+      grantorId: "u",
+      privilege: "SELECT",
+      grantable: false,
+      source: "explicit",
+      scopePattern: "demo_%",
+    },
+    {
+      id: "mandatory",
+      objectId: "t",
+      granteeId: "other",
+      grantorId: "u",
+      privilege: "SELECT",
+      grantable: false,
+      source: "explicit",
+    },
+    {
+      id: "column",
+      objectId: "c",
+      granteeId: "u",
+      grantorId: "u",
+      privilege: "UPDATE",
+      grantable: false,
+      source: "explicit",
+    },
+    {
+      id: "global",
+      objectId: "global",
+      granteeId: "u",
+      grantorId: "u",
+      privilege: "SELECT",
+      grantable: false,
+      source: "explicit",
+    },
+  ];
+  const permitted = analyzeMysqlPermission(
+    value,
+    "u",
+    "t",
+    "SELECT",
+    "defaults",
+  );
+  assert.equal(permitted.status, "allowed");
+  assert.deepEqual(
+    permitted.reasons.find((reason) => reason.grant.id === "public")?.path,
+    [],
+  );
+  assert.match(
+    permitted.reasons.find((reason) => reason.grant.id === "public")?.scope ??
+      "",
+    /demo_%/,
+  );
+  assert.deepEqual(
+    permitted.reasons.find((reason) => reason.grant.id === "mandatory")?.path,
+    ["u", "other"],
+  );
+  const inactiveMandatory = analyzeMysqlPermission(
+    value,
+    "u",
+    "t",
+    "SELECT",
+    "none",
+  ).reasons.find((reason) => reason.grant.id === "mandatory");
+  assert.deepEqual(inactiveMandatory?.path, ["u", "other"]);
+  assert.equal(inactiveMandatory?.state, "inactive");
+  const tableUpdate = analyzeMysqlPermission(value, "u", "t", "UPDATE", "none");
+  assert.equal(tableUpdate.status, "not-granted");
+  assert.ok(
+    tableUpdate.notes.some((note) => note.startsWith("Column-level grants")),
+  );
+  const global = analyzeMysqlPermission(value, "u", "global", "SELECT", "none");
+  assert.equal(global.status, "allowed");
+  assert.ok(
+    global.notes.some((note) => note.startsWith("This global privilege has")),
+  );
+  assert.equal(mysqlSchemaMatches("demo_", "demoX", false), true);
+  assert.equal(mysqlSchemaMatches("demo\\", "demo\\", false), true);
+});
+
+test("empty contract-valid role identifiers retain a single direct-grant path segment", () => {
+  const value = accessSchema.parse({
+    ...access,
+    roles: [{ ...role(""), usableRoleIds: [] }],
+    effectiveRoleId: "",
+    memberships: [],
+    grants: [
+      {
+        id: "empty",
+        objectId: "t",
+        granteeId: "",
+        grantorId: "",
+        privilege: "SELECT",
+        grantable: false,
+        source: "explicit",
+      },
+    ],
+  });
+  const result = analyzeMysqlPermission(value, "", "t", "SELECT", "none");
+  assert.equal(result.status, "allowed");
+  assert.deepEqual(result.reasons[0]?.path, [""]);
+});

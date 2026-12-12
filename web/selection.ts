@@ -67,12 +67,10 @@ function resolveGlobalSelection(
     return graph.provider.capabilities.permissions
       ? selection
       : { kind: "database" };
-  if (selection.kind === "permission")
-    return graph.provider.capabilities.permissions &&
-      graph.access.objects.some((item) => item.id === selection.objectId)
-      ? selection
-      : { kind: "database" };
-  return selection;
+  return graph.provider.capabilities.permissions &&
+    graph.access.objects.some((item) => item.id === selection.objectId)
+    ? selection
+    : { kind: "database" };
 }
 function resolveTableSelection(
   graph: DatabaseGraph,
@@ -113,4 +111,14 @@ function resolveRoleSelection(
       (isDatabaseRole(role) && graph.provider.capabilities.roles))
     ? selection
     : { kind: "database" };
+}
+
+/** Keep a column or constraint inspector when its owning canvas table is reselected. */
+export function selectCanvasTable(
+  previous: Selection,
+  tableId: string,
+): Selection {
+  return "tableId" in previous && previous.tableId === tableId
+    ? previous
+    : { kind: "table", tableId };
 }

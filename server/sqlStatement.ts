@@ -46,7 +46,7 @@ function dollarQuoteTag(source: string, index: number, mysql: boolean) {
   return /^\$(?:[A-Za-z_]\w*)?\$/.exec(source.slice(index))?.[0];
 }
 function sqlToken(source: string, index: number, mysql: boolean): SqlToken {
-  const char = source[index] ?? "";
+  const char = source.charAt(index);
   if (source.startsWith("--", index) || (mysql && char === "#"))
     return lineComment(source, index, mysql);
   if (source.startsWith("/*", index)) return blockComment(source, index);

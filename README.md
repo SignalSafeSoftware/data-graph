@@ -198,11 +198,14 @@ Only relations the login can SELECT (including column-level SELECT grants) appea
 
 - Credentials are sent once to the app server and kept only in its database client memory. They are never returned by the API, placed in a URL, written to disk, or stored in browser storage.
 - Opaque 256-bit session IDs use HttpOnly, SameSite=Strict cookies. Server sessions expire after 30 minutes idle; browser cookies expire after 30 minutes. At most 32 database sessions are retained. Disconnect, expiry, shutdown, or a driver connection error closes the client.
-- PostgreSQL connections enforce `default_transaction_read_only=on`; MySQL/MariaDB connections enforce `SET SESSION TRANSACTION READ ONLY`. Schema reads use a repeatable-read, read-only transaction, a statement timeout, and fixed catalog queries. The Data view uses a bounded, parameterized SELECT endpoint; there is no arbitrary SQL endpoint.
+- PostgreSQL connections enforce `default_transaction_read_only=on`; MySQL/MariaDB connections enforce `SET SESSION TRANSACTION READ ONLY`. Schema reads use a repeatable-read, read-only transaction, a statement timeout, and fixed catalog queries. The Data view uses a bounded, parameterized SELECT endpoint.
+- Connection identifiers reject NUL bytes before connecting, preventing PostgreSQL startup-parameter injection through username or database values.
 - Login is rate-limited; mutation requests require a same-origin custom header. Credential and driver errors are not logged or exposed. Responses are not cached.
 - The supplied Compose files bind to loopback. For access from another machine, use an authenticated HTTPS reverse proxy and set `DATABASE_GRAPH_SECURE_COOKIES=true`. The external Host header must be preserved. No proxy is trusted automatically.
 - The database TLS selector supports local TLS-off connections and certificate-verified TLS. For a private CA, mount its PEM file read-only and set `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`. There is no certificate-verification bypass mode. MySQL caching_sha2_password accounts require TLS with a trusted certificate; automatic RSA-key retrieval over an unencrypted connection is not enabled.
 - Like Adminer, this service can connect to database hosts reachable from its server. Keep it on a trusted administrative network and use a dedicated SELECT-only database role. It has no separate application-user account system.
+
+The SQL tab intentionally accepts SQL text through the authenticated `/api/sql` endpoint. It validates a single SELECT or WITH query, rejects statement batches and SELECT INTO, bounds the result set, and executes inside a read-only transaction on a fresh connection using the session’s own database credentials. The transaction is rolled back after execution. The parser is not a general SQL sandbox: use a database role limited to SELECT and only the function privileges you intend to expose.
 
 ## Configuration
 
@@ -215,7 +218,7 @@ Only relations the login can SELECT (including column-level SELECT grants) appea
 
 ## Development and verification
 
-Node.js 24 or newer is required.
+Node.js 24.15 or newer is required.
 
 ```sh
 npm ci
@@ -232,6 +235,10 @@ For an already-running disposable database, set `DATABASE_GRAPH_TEST_URL` and ru
 For local development, run `npm run dev:server` and `npm run dev` in separate terminals. Vite forwards `/api` to port 8080.
 
 ### Test coverage and SonarCloud
+
+`npm test` includes React interaction tests using jsdom and React Testing Library alongside the backend and model tests. These exercise real application and ecosystem components; HTTP responses and browser layout primitives are controlled at the test boundary. The Playwright suite checks rendering, sizing and scrolling in a real browser.
+
+Test files run with at most two workers to reduce peak memory use. On memory-constrained development machines, run coverage, Docker builds and browser checks one at a time.
 
 `npm run test:coverage` runs the existing Node test suite through c8 and starts a fresh coverage report. `npm run check` includes this unit/API-injection coverage run. Then `npm run test:adapters:coverage` runs the existing disposable PostgreSQL, MySQL and MariaDB integration tests and adds their coverage to the same report without clearing the unit results. CI runs these commands in that order, so SonarCloud receives the combined unit and adapter integration coverage.
 

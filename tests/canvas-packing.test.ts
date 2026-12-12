@@ -297,3 +297,21 @@ test("fractional viewport spacing settles after one adjustment", () => {
     separated,
   );
 });
+
+test("packing empty groups keeps a usable collapsed placeholder and bounds include negative coordinates", async () => {
+  const { canvasBounds } = await import("../web/canvasPacking.js");
+  assert.equal(canvasBounds([]), undefined);
+  assert.deepEqual(
+    canvasBounds([
+      { x: -100, y: -30, width: 10, height: 20 },
+      { x: 5, y: 15, width: 30, height: 40 },
+    ]),
+    { x: -100, y: -30, width: 135, height: 85 },
+  );
+  const packed = packCanvasGroups([
+    { key: "empty", label: "Empty", hidden: true, items: [] },
+  ]);
+  assert.equal(packed.positions.size, 0);
+  assert.equal(packed.groups[0]?.width, 300);
+  assert.equal(packed.groups[0]?.hidden, true);
+});

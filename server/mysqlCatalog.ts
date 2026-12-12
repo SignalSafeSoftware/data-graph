@@ -10,23 +10,19 @@ import type { MetadataAdapter } from "./adapter.js";
 import type { DatabaseClient } from "./client.js";
 function value(row: Record<string, unknown>, key: string): string {
   const raw = row[key];
-  if (raw === null) return "";
+  if (raw === null || raw === undefined) return "";
   switch (typeof raw) {
-    case "object":
-      return JSON.stringify(raw);
+    case "function":
+      return Function.prototype.toString.call(raw);
     case "string":
       return raw;
     case "number":
-    case "bigint":
     case "boolean":
+    case "bigint":
     case "symbol":
       return raw.toString();
-    case "function":
-      return Function.prototype.toString.call(raw);
-    case "undefined":
-      return "";
     default:
-      throw new Error("Unsupported MySQL catalog value.");
+      return JSON.stringify(raw);
   }
 }
 function number(row: Record<string, unknown>, key: string): number | null {
@@ -67,15 +63,12 @@ function tableIndexes(
   rows: CatalogRow[],
 ): Table["indexes"] {
   const indexes: Table["indexes"] = [];
-  const names = new Set(
-    rows
-      .filter((row) => value(row, "tableName") === name)
-      .map((row) => value(row, "name")),
-  );
-  for (const indexName of names) {
+  const seen = new Set<string>();
+  for (const first of rows) {
+    const indexName = value(first, "name");
+    if (value(first, "tableName") !== name || seen.has(indexName)) continue;
+    seen.add(indexName);
     const parts = namedParts(rows, name, indexName);
-    const first = parts[0];
-    if (!first) continue;
     const columns = parts.map(
       (part) => value(part, "columnName") || "Expression",
     );
@@ -132,15 +125,13 @@ function tableConstraints(
   foreignKeys: ForeignKey[],
 ): Table["constraints"] {
   const constraints: Table["constraints"] = [];
-  const names = new Set(
-    catalog.constraintRows
-      .filter((row) => value(row, "tableName") === name)
-      .map((row) => value(row, "name")),
-  );
-  for (const constraintName of names) {
+  const seen = new Set<string>();
+  for (const first of catalog.constraintRows) {
+    const constraintName = value(first, "name");
+    if (value(first, "tableName") !== name || seen.has(constraintName))
+      continue;
+    seen.add(constraintName);
     const parts = namedParts(catalog.constraintRows, name, constraintName);
-    const first = parts[0];
-    if (!first) continue;
     const kind = value(first, "kind");
     const columns = parts
       .map((part) => value(part, "columnName"))
@@ -394,16 +385,18 @@ export const mysqlAdapter: MetadataAdapter = {
           statsResetAt: null,
           relations: relationRows
             .filter((row) => value(row, "kind") !== "VIEW")
-            .map((row) => ({
-              tableId: relationId(db, value(row, "name")),
-              sizeBytes:
-                number(row, "dataBytes") === null
-                  ? null
-                  : (number(row, "dataBytes") ?? 0) +
-                    (number(row, "indexBytes") ?? 0),
-              estimatedRows: number(row, "estimatedRows"),
-              lastAnalyze: null,
-            })),
+            .map((row) => {
+              const dataBytes = number(row, "dataBytes");
+              return {
+                tableId: relationId(db, value(row, "name")),
+                sizeBytes:
+                  dataBytes === null
+                    ? null
+                    : dataBytes + (number(row, "indexBytes") ?? 0),
+                estimatedRows: number(row, "estimatedRows"),
+                lastAnalyze: null,
+              };
+            }),
           indexes: tables.flatMap((table) =>
             table.indexes.map((index) => ({
               tableId: table.id,

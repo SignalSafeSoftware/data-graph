@@ -4,7 +4,8 @@
     "server/**/*.ts",
     "shared/**/*.ts",
     "web/**/*.ts",
-    "web/**/*.tsx"
+    "web/**/*.tsx",
+    "vite.config.ts"
   ],
   "exclude": ["**/*.d.ts"],
   "extension": [".ts", ".tsx"],

@@ -20,20 +20,23 @@ const palette: Record<BootstrapColor, string> = {
   light: "#f8f9fa",
   dark: "#212529",
 };
-function channels(hex: string): number[] {
-  return [1, 3, 5].map((start) =>
-    Number.parseInt(hex.slice(start, start + 2), 16),
-  );
+function channels(hex: string): [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
 }
 function migrateColor(value: unknown): unknown {
   if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return value;
-  const rgb = channels(value);
+  const [red, green, blue] = channels(value);
   return BOOTSTRAP_COLORS.reduce((best, color) => {
-    const distance = (tone: BootstrapColor) =>
-      channels(palette[tone]).reduce(
-        (sum, channel, index) => sum + (channel - (rgb[index] ?? 0)) ** 2,
-        0,
+    const distance = (tone: BootstrapColor) => {
+      const [toneRed, toneGreen, toneBlue] = channels(palette[tone]);
+      return (
+        (toneRed - red) ** 2 + (toneGreen - green) ** 2 + (toneBlue - blue) ** 2
       );
+    };
     return distance(color) < distance(best) ? color : best;
   }, BOOTSTRAP_COLORS[0]);
 }

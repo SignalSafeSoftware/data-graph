@@ -45,7 +45,7 @@ test("prefix groups use longest matches and preserve every table once", () => {
     tables,
   );
 });
-test("default rules infer prefixes, and editable rules reject ambiguous or empty prefixes", () => {
+test("default rules infer prefixes in canonical order, and editable rules reject ambiguous or empty prefixes", () => {
   const base = fixture.tables[0];
   assert.ok(base);
   assert.deepEqual(
@@ -53,9 +53,11 @@ test("default rules infer prefixes, and editable rules reject ambiguous or empty
       { ...base, name: "content_course" },
       { ...base, name: "content_lesson" },
       { ...base, name: "account_session" },
+      { ...base, name: "Zebra_item" },
       { ...base, name: "standalone" },
     ]).rules,
     [
+      { prefix: "Zebra_", label: "Zebra" },
       { prefix: "account_", label: "Account" },
       { prefix: "content_", label: "Content" },
     ],
@@ -288,4 +290,57 @@ test("coloring groups assigns a visible Bootstrap fallback without overriding se
     background: "var(--bs-secondary)",
     foreground: "var(--bs-dark)",
   });
+});
+
+test("group preferences migrate normalized colors and recover from missing, invalid or inaccessible storage", async () => {
+  const { loadGrouping, saveGrouping } = await import("../web/grouping.js");
+  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let stored: string | null = null;
+  let fail = false;
+  let writes = 0;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: () => {
+        if (fail) throw new Error("blocked");
+        return stored;
+      },
+      setItem: (_key: string, value: string) => {
+        if (fail) throw new Error("quota");
+        stored = value;
+        writes++;
+      },
+    },
+  });
+  try {
+    const fallback = defaultGrouping(fixture.tables);
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    stored = "corrupt";
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    assert.equal(stored, "corrupt");
+    stored = JSON.stringify({
+      enabled: true,
+      rules: [{ prefix: "", label: "Invalid" }],
+    });
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    stored = JSON.stringify({
+      enabled: true,
+      rules: [{ prefix: "content_", label: "Content", background: "#0d6efd" }],
+    });
+    const normalized = loadGrouping("groups", fixture.tables);
+    assert.equal(normalized.rules[0]?.background, "primary");
+    assert.equal(writes, 1);
+    assert.deepEqual(loadGrouping("groups", fixture.tables), normalized);
+    assert.equal(writes, 1);
+    assert.equal(saveGrouping("groups", normalized), true);
+    fail = true;
+    assert.deepEqual(loadGrouping("groups", fixture.tables), fallback);
+    assert.equal(saveGrouping("groups", normalized), false);
+    const first = fixture.tables[0];
+    assert.ok(first);
+    assert.equal(displayTablePath(first, fallback), "Other tables / accounts");
+  } finally {
+    if (old) Object.defineProperty(globalThis, "localStorage", old);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

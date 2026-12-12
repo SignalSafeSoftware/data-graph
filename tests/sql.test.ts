@@ -223,3 +223,62 @@ test("SQL endpoint requires same-origin proof, authentication and a strict body"
     await app.close();
   }
 });
+
+test("SQL result fallback names and unusual scalar values remain bounded and preserve rollback", async () => {
+  const calls: string[] = [];
+  const callable = () => "example";
+  const client = {
+    connect: async () => {},
+    end: async () => {},
+    on: () => {},
+    query: async (sql: string) => {
+      calls.push(sql);
+      return {
+        rows: sql.startsWith("SELECT *")
+          ? [{ function: callable, symbol: Symbol("example") }]
+          : [],
+      };
+    },
+  };
+  const result = await executeSql(client, fixture.connection, "SELECT example");
+  assert.deepEqual(result.columns, ["function", "symbol"]);
+  assert.deepEqual(result.rows, [
+    [Function.prototype.toString.call(callable), "Symbol(example)"],
+  ]);
+  const empty = await executeSql(
+    { ...client, query: async () => ({ rows: [] }) },
+    fixture.connection,
+    "SELECT 1 WHERE FALSE",
+  );
+  assert.deepEqual(empty.columns, []);
+  assert.deepEqual(empty.rows, []);
+  for (const fields of [
+    Array.from({ length: 201 }, (_, index) => ({ name: "c" + index })),
+    [{ name: "duplicate" }, { name: "duplicate" }],
+  ]) {
+    await assert.rejects(
+      executeSql(
+        {
+          ...client,
+          query: async (sql) => {
+            calls.push(sql);
+            return { rows: [], fields };
+          },
+        },
+        fixture.connection,
+        "SELECT example",
+      ),
+      /more than 200|unique aliases/,
+    );
+    assert.equal(calls.at(-1), "ROLLBACK");
+  }
+  assert.throws(() => resultQuery(""), /Only read-only/);
+});
+
+test("SQL lexer handles a trailing MySQL comment and rejects a quoted token without a SELECT", () => {
+  assert.equal(singleResultStatement("SELECT 1--", true), "SELECT 1--");
+  assert.throws(
+    () => singleResultStatement("$body$SELECT 1$body$"),
+    /Only read-only/,
+  );
+});

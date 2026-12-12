@@ -434,3 +434,59 @@ test("read-only SQL console: real mysql HTTP queries and errors", async () => {
     process.env["DATABASE_GRAPH_MYSQL_TEST_TLS"] === "true",
   );
 });
+
+test(
+  "MySQL/MariaDB adapter notifies consumers when the server terminates its connection",
+  { timeout: 10000 },
+  async () => {
+    const login = loginSchema.parse({
+      adapter: "mysql",
+      host: url.hostname,
+      port: Number(url.port || 3306),
+      database: "database_graph_test",
+      username: decodeURIComponent(url.username),
+      password: decodeURIComponent(url.password),
+      tls:
+        process.env["DATABASE_GRAPH_MYSQL_TEST_TLS"] === "true"
+          ? "verify-full"
+          : "disable",
+    });
+    const admin = await createConnection({
+      host: login.host,
+      port: login.port,
+      user: login.username,
+      password: login.password,
+      database: "database_graph_test",
+      ...(login.tls === "verify-full"
+        ? { ssl: { rejectUnauthorized: true, verifyIdentity: true } }
+        : {}),
+    });
+    const probe = databaseClient(login);
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const disconnected = new Promise<Error>((resolve, reject) => {
+      probe.on("error", resolve);
+      deadline = setTimeout(
+        () =>
+          reject(new Error("The server disconnect event was not delivered.")),
+        5000,
+      );
+    });
+    try {
+      await probe.connect();
+      const id = (await probe.query("SELECT CONNECTION_ID() AS id")).rows[0]?.[
+        "id"
+      ];
+      assert.match(String(id), /^\d+$/);
+      const connectionId = Number(id);
+      assert.ok(Number.isSafeInteger(connectionId));
+      await admin.query("KILL CONNECTION ?", [connectionId]);
+      const failure = await disconnected;
+      assert.ok(failure instanceof Error);
+      await assert.rejects(probe.query("SELECT 1"), /closed|lost|ended/i);
+    } finally {
+      clearTimeout(deadline);
+      await probe.end().catch(() => undefined);
+      await admin.end();
+    }
+  },
+);

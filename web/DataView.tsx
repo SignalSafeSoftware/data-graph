@@ -107,10 +107,6 @@ export function TableDataView({
           ...(setting?.sizing === "fixed" ? {} : { minWidth: 160 }),
           ...(setting?.sizing === "auto" ? { maxWidth: 480 } : {}),
           value: (row: DataRow) => row.values[index] ?? null,
-          format: (value: string | number | boolean | null) => {
-            if (value === null) return "NULL";
-            return value === "" ? "(empty)" : String(value);
-          },
           render: (row: DataRow) => {
             const filters =
               foreignKey && referencedRowFilters(foreignKey, names, row.values);
