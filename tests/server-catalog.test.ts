@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Client } from "pg";
+import { ZodError } from "zod";
 import { readAccess } from "../server/access.js";
 import { readGraph } from "../server/catalog.js";
 import { mysqlAdapter } from "../server/mysqlCatalog.js";
@@ -11,6 +12,33 @@ import { fixture, table } from "./fixtures.js";
 function client(query: DatabaseClient["query"]): DatabaseClient {
   return { connect: async () => {}, end: async () => {}, on: () => {}, query };
 }
+
+test("database discovery rejects malformed startup metadata before opening a probe", async (context) => {
+  const connect = context.mock.method(
+    Client.prototype,
+    "connect",
+    async () => {},
+  );
+  const query = context.mock.method(Client.prototype, "query", async () => ({
+    rows: [],
+  }));
+  await assert.rejects(
+    readDatabases({
+      client: client(async () => ({
+        rows: [{ name: "invalid\u0000metadata", owner: "reader" }],
+      })),
+      connection: fixture.connection,
+      login: { ...fixture.connection, password: "test" },
+      busy: false,
+      expiresAt: 0,
+    }),
+    (error: unknown) =>
+      error instanceof ZodError &&
+      error.issues.some((issue) => issue.path[0] === "database"),
+  );
+  assert.equal(connect.mock.callCount(), 0);
+  assert.equal(query.mock.callCount(), 0);
+});
 
 test("catalog failures preserve their original error even when rollback fails", async () => {
   for (const read of [readGraph, mysqlAdapter.readGraph.bind(mysqlAdapter)]) {
