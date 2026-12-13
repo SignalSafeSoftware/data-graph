@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { graphSchema } from "../shared/contracts.js";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import { graphSchema } from "../shared/contracts/graph.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Library } from "./workspaces.js";
 import { request, message } from "./api.js";
 import { compareCatalogs } from "./comparison.js";
 import type { SchemaDifference } from "./comparison.js";
-import { downloadFile } from "./exports.js";
+import { downloadFile } from "./exports/download.js";
 export function ComparisonView({
   graph,
   library,

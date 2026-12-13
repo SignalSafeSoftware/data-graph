@@ -1,0 +1,230 @@
+.canvas-group {
+  position: absolute;
+  border: 2px solid var(--bs-border-color);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.canvas-group-header {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 3px;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  pointer-events: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.canvas-group-header strong {
+  font-size: 12px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-group-header span {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.canvas-group-header .btn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  font-size: 11px;
+  line-height: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.canvas-group.is-hidden {
+  border-style: dashed;
+}
+.group-visibility {
+  flex: none;
+}
+.group-hidden > .tree-label {
+  opacity: 0.65;
+}
+
+/* The scenario editor theme owns label typography, wrapping, padding and alignment. */
+.database-canvas .relationship-label {
+  background: var(--graph-editor-bg);
+}
+
+.database-picker-columns {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+}
+.database-picker-columns aside {
+  border-right: 1px solid var(--bs-border-color);
+  padding-right: 1.5rem;
+  min-width: 0;
+}
+.database-picker-columns aside label {
+  display: block;
+  margin-bottom: 0.7rem;
+}
+.database-picker-page .login-page {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+.database-picker-page .login-form {
+  width: 100%;
+  max-width: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+@media (max-width: 850px) {
+  .database-picker-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .database-picker-columns aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    padding: 0 0 1rem;
+  }
+}
+
+.database-picker-page .login-side {
+  padding: 0;
+  display: block;
+}
+
+.column-key-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  vertical-align: middle;
+}
+
+.database-type-filter {
+  display: block;
+  padding: 0.4rem 0.5rem;
+  margin: 0;
+  flex: none;
+}
+.explorer-tools {
+  padding: 0.75rem;
+  min-inline-size: 0;
+}
+.tool-switch {
+  display: block;
+  max-inline-size: 24rem;
+  margin-block-end: 1rem;
+}
+.tool-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}
+.tool-form > label {
+  min-inline-size: 0;
+  flex: 1 1 12rem;
+}
+.tool-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-block-end: 1px solid var(--bs-border-color);
+}
+.tool-list-row > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tool-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 20rem;
+  overflow: auto;
+}
+.tool-notice {
+  margin: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+}
+.explorer-tools :is(h3, h4, h5) {
+  overflow-wrap: anywhere;
+}
+.explorer-tools button {
+  text-transform: none;
+}
+.content-editor-shell.database-editor .editor-workspace-tabs {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@container (max-width:65rem) {
+  .content-editor-shell.database-editor
+    .database-columns
+    > .content-editor-inspector {
+    block-size: auto;
+    overflow: visible;
+  }
+}
+
+.access-canvas-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.access-canvas-flow {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.access-canvas-context {
+  padding: 0.45rem 0.75rem;
+  background: var(--bs-body-bg);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.access-canvas-context span {
+  display: block;
+  color: var(--bs-secondary-color);
+}
+.access-card {
+  box-sizing: border-box;
+}
+.access-card .table-heading {
+  height: 46px;
+  min-width: 0;
+}
+.access-card .table-heading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.access-card-body {
+  display: grid;
+  padding: 8px 12px;
+  gap: 3px;
+  font-size: 12px;
+}
+.access-card-body span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.access-kind {
+  font-weight: 600;
+}
+.access-card[data-path-state="active"] {
+  border-color: var(--bs-primary);
+}
+.access-dimmed {
+  opacity: 0.75;
+}
+.access-edge-label[data-path-state="active"] {
+  border-color: var(--bs-primary);
+}

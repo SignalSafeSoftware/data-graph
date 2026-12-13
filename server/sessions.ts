@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { DatabaseClient } from "./client.js";
-import type { Connection, Login } from "../shared/contracts.js";
+import type { DatabaseClient } from "./database/client.js";
+import type { Connection, Login } from "../shared/contracts/connection.js";
 export const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_SESSIONS = 32;
 export interface Session {
@@ -17,7 +17,7 @@ export class Sessions {
     if (this.entries.size >= MAX_SESSIONS)
       throw new Error("Session capacity reached");
     const id = randomBytes(32).toString("base64url");
-    this.entries.set(id, {
+    this.store(id, {
       client,
       login,
       connection,
@@ -25,6 +25,35 @@ export class Sessions {
       busy: false,
     });
     return id;
+  }
+  /** The caller validates the replacement connection before transferring ownership. */
+  async replace(
+    previousId: string | undefined,
+    client: DatabaseClient,
+    connection: Connection,
+    login: Login,
+  ): Promise<string> {
+    if (!previousId) return this.add(client, connection, login);
+    const previous = this.entries.get(previousId);
+    if (!previous) return this.add(client, connection, login);
+    const id = randomBytes(32).toString("base64url");
+    const session: Session = {
+      client,
+      login,
+      connection,
+      expiresAt: this.now() + SESSION_TTL_MS,
+      busy: false,
+    };
+    this.entries.delete(previousId);
+    this.store(id, session);
+    await previous.client.end().catch(() => undefined);
+    return id;
+  }
+  private store(id: string, session: Session): void {
+    this.entries.set(id, session);
+    session.client.on("error", () => {
+      void this.remove(id);
+    });
   }
   get(id: string | undefined): Session | undefined {
     if (!id) return undefined;

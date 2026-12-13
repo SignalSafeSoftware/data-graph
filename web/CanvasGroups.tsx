@@ -1,6 +1,6 @@
 import { groupCaption } from "./canvasGroupGeometry.js";
 import { ViewportPortal, useViewport } from "@xyflow/react";
-import type { GroupBounds } from "./graph.js";
+import type { GroupBounds } from "./canvasTypes.js";
 export function CanvasGroups({
   groups,
   onToggle,

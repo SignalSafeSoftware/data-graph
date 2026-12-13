@@ -6,7 +6,8 @@ import { useMemo } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { DataTable } from "@signalsafe/data-table/DataTable";
 import type { TableConfig } from "@signalsafe/data-table/configuration";
-import type { DatabaseGraph, Table } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
+import type { Table } from "../shared/contracts/catalog.js";
 import { relationKey } from "./catalog.js";
 
 export function DiagramTables({

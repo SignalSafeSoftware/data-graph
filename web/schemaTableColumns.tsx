@@ -1,5 +1,6 @@
 import type { TableColumn } from "@signalsafe/data-table/configuration";
-import type { DatabaseGraph, Table } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
+import type { Table } from "../shared/contracts/catalog.js";
 import { ColumnKeyIcons } from "./ColumnKeyIcons.js";
 import { foreignKeyColumns } from "./columnKeys.js";
 export function schemaTableColumns(

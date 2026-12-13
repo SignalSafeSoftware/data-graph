@@ -2,7 +2,7 @@ import {
   GROUP_PADDING as PADDING,
   GROUP_HEADER_SPACE as HEADER,
 } from "./canvasGroupGeometry.js";
-import type { GroupBounds, GroupOrientation } from "./graph.js";
+import type { GroupBounds, GroupOrientation } from "./canvasTypes.js";
 export interface CanvasPackGroup {
   key: string;
   label: string;

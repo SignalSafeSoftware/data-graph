@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Library, WorkspaceState } from "./workspaces.js";
 import { relationKey } from "./catalog.js";
 import { DiagramTables } from "./DiagramTables.js";

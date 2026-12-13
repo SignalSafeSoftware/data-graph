@@ -1,4 +1,4 @@
-import type { ForeignKey } from "../shared/contracts.js";
+import type { ForeignKey } from "../shared/contracts/catalog.js";
 import type {
   PreferencesStore,
   TableFilter,

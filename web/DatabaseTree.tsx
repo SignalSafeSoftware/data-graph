@@ -1,5 +1,5 @@
 import { OBJECT_LABELS } from "./catalog.js";
-import { catalogObjectKinds } from "../shared/contracts.js";
+import { catalogObjectKinds } from "../shared/contracts/catalog.js";
 import type { TreeState } from "./workspaces.js";
 import { ColumnKeyIcons } from "./ColumnKeyIcons.js";
 import type { Grouping } from "./grouping.js";
@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { EditorPanel } from "@signalsafe/content-editor-react/EditorPanel";
 import { EditorActionIcon } from "@signalsafe/content-editor-react/EditorActionIcon";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { selectionKey } from "./selection.js";
 import type { Selection } from "./selection.js";
 import { SchemaIcon } from "./SchemaIcon.js";

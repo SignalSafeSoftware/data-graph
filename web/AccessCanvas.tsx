@@ -7,7 +7,7 @@ import {
 } from "./accessCanvasLayout.js";
 import { CanvasGroups } from "./CanvasGroups.js";
 import type { Grouping } from "./grouping.js";
-import type { GroupOrientation } from "./graph.js";
+import type { GroupOrientation } from "./canvasTypes.js";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import {
   ReactFlow,
@@ -25,16 +25,13 @@ import {
   Controls,
 } from "@xyflow/react";
 import type { NodeProps, EdgeProps } from "@xyflow/react";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 import { SchemaIcon } from "./SchemaIcon.js";
-import {
-  accessCanvasModel,
-  routeAccessEdges,
-  ACCESS_HEIGHT,
-  ACCESS_WIDTH,
-} from "./accessCanvasModel.js";
-import type { AccessNode, AccessEdge } from "./accessCanvasModel.js";
+import { accessCanvasModel } from "./accessCanvasModel.js";
+import { routeAccessEdges } from "./accessCanvasRouting.js";
+import { ACCESS_WIDTH, ACCESS_HEIGHT } from "./accessCanvasTypes.js";
+import type { AccessNode, AccessEdge } from "./accessCanvasTypes.js";
 import type { AccessCanvasState } from "./workspaces.js";
 import { accessCanvasSvg } from "./accessCanvasSvg.js";
 export interface AccessCanvasActions {
@@ -48,6 +45,7 @@ export const AccessCard = memo(function AccessCard({
 }: NodeProps<AccessNode>) {
   return (
     <section
+      style={{ width: ACCESS_WIDTH, height: ACCESS_HEIGHT }}
       className={
         "table-card access-card" +
         (selected ? " is-selected" : "") +

@@ -36,15 +36,15 @@ upstream fixes become available.
 ## PostgreSQL startup metadata
 
 `pg` 8.23.1 uses `pg-protocol` 1.16.1, which is covered by CVE-2026-142201.
-`shared/contracts.ts` rejects NUL characters in connection/database identifiers.
+`shared/contracts/connection.ts` rejects NUL characters in connection/database identifiers.
 The central `databaseClient` factory revalidates those same identifier schemas
 before constructing either driver, including database names discovered from
 server metadata and internal callers carrying additional connection information.
-`server/connections.ts` supplies a constant
+`server/database/connections.ts` supplies a constant
 `application_name` and fixed read-only transaction options. Login, database
 selection and comparison routes share these validated contracts.
 
-`tests/connection-security.test.ts` verifies the input schemas and checks both
+`tests/integration/http/connection-security.test.ts` verifies the input schemas and checks both
 adapter families' HTTP boundaries before handler/driver execution. Direct client
 and catalog-discovery regressions verify that internally constructed startup
 values cannot bypass the same guard. Valid quoted/Unicode identifiers, empty

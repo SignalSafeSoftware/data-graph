@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { graphSchema } from "../shared/contracts.js";
-import type { Connection } from "../shared/contracts.js";
+import { graphSchema } from "../shared/contracts/graph.js";
+import type { Connection } from "../shared/contracts/connection.js";
 import { groupingSchema } from "./grouping.js";
 import { selectionSchema } from "./selection.js";
 export const treeStateSchema = z.strictObject({

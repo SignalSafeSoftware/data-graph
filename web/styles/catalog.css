@@ -1,0 +1,12 @@
+.database-tree-row[data-kind="group"],
+.database-tree-row[data-kind="table"] {
+  font-weight: 600;
+}
+.database-tree-row[data-kind="column"],
+.database-tree-row[data-kind="primaryKey"] {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.7rem;
+}
+.database-editor .content-editor-title {
+  overflow-wrap: anywhere;
+}

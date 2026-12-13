@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Library, WorkspaceState } from "./workspaces.js";
-import { downloadFile } from "./exports.js";
+import { downloadFile } from "./exports/download.js";
 export function WorkspaceView({
   library,
   identity,

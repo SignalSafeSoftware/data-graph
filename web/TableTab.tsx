@@ -16,7 +16,8 @@ import type {
   TableScope,
 } from "@signalsafe/data-table/configuration";
 import type { QueryClient } from "@tanstack/react-query";
-import type { DatabaseGraph, Table } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
+import type { Table } from "../shared/contracts/catalog.js";
 import type { Selection } from "./selection.js";
 import type { Grouping } from "./grouping.js";
 import { displayTablePath } from "./grouping.js";

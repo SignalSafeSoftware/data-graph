@@ -1,10 +1,6 @@
-import type {
-  AccessObject,
-  CatalogObject,
-  DatabaseGraph,
-  DatabaseRole,
-  Table,
-} from "../shared/contracts.js";
+import type { AccessObject, DatabaseRole } from "../shared/contracts/access.js";
+import type { CatalogObject, Table } from "../shared/contracts/catalog.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { OBJECT_LABELS } from "./catalog.js";
 import { foreignKeyColumns } from "./columnKeys.js";
 import { isDatabaseRole, isDatabaseUser } from "./access.js";

@@ -21,7 +21,7 @@ export default ts.config(
     },
   },
   {
-    files: ["web/**/*.tsx"],
+    files: ["web/**/*.ts", "web/**/*.tsx"],
     plugins: { "react-hooks": hooks },
     rules: hooks.configs.recommended.rules,
   },

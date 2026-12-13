@@ -1,7 +1,7 @@
 import { StaticTable } from "@signalsafe/data-table/StaticTable";
 import { TableThemeProvider } from "@signalsafe/data-table/TableThemeProvider";
 import { COMPACT_TABLE_THEME } from "./tableViewPreferences.js";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 import { healthFindings, formatBytes } from "./health.js";
 export function HealthView({

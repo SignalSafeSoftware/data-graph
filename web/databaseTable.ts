@@ -1,5 +1,5 @@
 import type { TableScope } from "@signalsafe/data-table/configuration";
-import type { Connection } from "../shared/contracts.js";
+import type { Connection } from "../shared/contracts/connection.js";
 import { COMPACT_TABLE_THEME } from "./tableViewPreferences.js";
 export const DATABASE_TABLE_DEFAULTS = {
   pageSize: 25,

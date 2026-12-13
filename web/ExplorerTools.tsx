@@ -1,4 +1,4 @@
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 import type { Library, WorkspaceState } from "./workspaces.js";
 import { DependencyView } from "./DependencyView.js";

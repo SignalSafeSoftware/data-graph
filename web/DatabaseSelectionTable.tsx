@@ -6,7 +6,10 @@ import { useMemo } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { DataTable } from "@signalsafe/data-table/DataTable";
 import type { TableConfig } from "@signalsafe/data-table/configuration";
-import type { Connection, DatabaseChoice } from "../shared/contracts.js";
+import type {
+  Connection,
+  DatabaseChoice,
+} from "../shared/contracts/connection.js";
 interface Props {
   connection: Connection;
   queryClient: QueryClient;

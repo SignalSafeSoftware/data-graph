@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath } from "@xyflow/react";
 import type { EdgeProps } from "@xyflow/react";
-import type { Relationship } from "./graph.js";
+import type { Relationship } from "./relationCanvasTypes.js";
 export const RelationshipEdge = memo(function RelationshipEdge(
   props: EdgeProps<Relationship>,
 ) {

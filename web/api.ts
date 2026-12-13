@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { errorSchema } from "../shared/contracts.js";
+import { errorSchema } from "../shared/contracts/http.js";
 export class HttpError extends Error {
   constructor(
     message: string,

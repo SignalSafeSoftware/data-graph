@@ -2,14 +2,11 @@ import {
   analyzeMysqlPermission,
   mysqlPrivilegesForObject,
 } from "../shared/mysqlPermissionAnalysis.js";
-import { MYSQL_ACCESS_STATUS } from "./MysqlPermissionAnalysis.js";
+import { MYSQL_ACCESS_STATUS } from "./mysqlPermissionPresentation.js";
 import { InspectorFrame } from "./InspectorFrame.js";
 import { InspectorAccordionItem } from "./InspectorAccordionItem.js";
-import type {
-  AccessObject,
-  DatabaseGraph,
-  DatabaseRole,
-} from "../shared/contracts.js";
+import type { AccessObject, DatabaseRole } from "../shared/contracts/access.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 import { Property } from "./Property.js";
 import {

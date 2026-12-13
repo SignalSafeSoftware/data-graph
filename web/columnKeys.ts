@@ -1,4 +1,4 @@
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 
 /** Only referencing columns carry foreign-key constraints. */
 export function foreignKeyColumns(

@@ -1,8 +1,8 @@
 import type {
   DatabaseRole,
-  DatabaseGraph,
   PermissionGrant,
-} from "../shared/contracts.js";
+} from "../shared/contracts/access.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 export function applicableGrants(
   graph: DatabaseGraph,
   roleId: string,

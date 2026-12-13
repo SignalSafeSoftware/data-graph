@@ -1,4 +1,4 @@
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 import { dependenciesFor, entityLabel, entitySelection } from "./catalog.js";
 export function DependencyItems({

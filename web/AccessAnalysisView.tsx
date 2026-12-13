@@ -1,6 +1,6 @@
 import { MysqlPermissionAnalysis } from "./MysqlPermissionAnalysis.js";
 import { useState } from "react";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 import { explainAccess } from "./accessAnalysis.js";
 import { roleName } from "./access.js";

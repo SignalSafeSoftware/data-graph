@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { DatabaseSelectionTable } from "./DatabaseSelectionTable.js";
-import { databasesSchema } from "../shared/contracts.js";
+import { databasesSchema } from "../shared/contracts/connection.js";
 import type {
   DatabaseChoice,
-  DatabaseGraph,
   Login as LoginInput,
-} from "../shared/contracts.js";
+} from "../shared/contracts/connection.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { request, message } from "./api.js";
 import { Property } from "./Property.js";
 import { Login } from "./Login.js";

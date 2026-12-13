@@ -1,7 +1,10 @@
-import { resolveTableTabs } from "./tableTabs.js";
-import type { OpenTableTab } from "./tableTabs.js";
+import { selectionBreadcrumb } from "./explorer/breadcrumbs.js";
+import { ExplorerLayoutMenu } from "./explorer/ExplorerLayoutMenu.js";
+import { RelationCanvas } from "./explorer/RelationCanvas.js";
+import { useTableTabs } from "./explorer/useTableTabs.js";
+import { useCatalogExport } from "./explorer/useCatalogExport.js";
+import { useWorkspaceSession } from "./explorer/useWorkspaceSession.js";
 import { FocusedDiagramView } from "./FocusedDiagramView.js";
-import { referencedRowKey } from "./foreignKeyNavigation.js";
 import { SqlView } from "./SqlView.js";
 import { TableTab } from "./TableTab.js";
 import type { QueryClient } from "@tanstack/react-query";
@@ -10,26 +13,18 @@ import { isDatabaseUser } from "./access.js";
 import { AccessCanvas } from "./AccessCanvas.js";
 import type { AccessCanvasActions } from "./AccessCanvas.js";
 import { useWorkspaceLibrary } from "./useWorkspaceLibrary.js";
-import { connectionKey, workspaceStateSchema } from "./workspaces.js";
+import { connectionKey } from "./workspaces.js";
 import type {
   AccessCanvasState,
   WorkspaceState,
   TreeState,
 } from "./workspaces.js";
-import { historySelection, pushHistory, stepHistory } from "./history.js";
-import type { NavigationHistory } from "./history.js";
-import { focusTableIds, relationKey, selectionLabel } from "./catalog.js";
+import { stepHistory } from "./history.js";
+import { useSelectionHistory } from "./explorer/useSelectionHistory.js";
+import { focusTableIds, relationKey } from "./catalog.js";
 import { ExplorerTools, TOOL_NAMES } from "./ExplorerTools.js";
 import type { Tool } from "./ExplorerTools.js";
-import { downloadFile, prepareCatalogExport } from "./exports.js";
-import type { CatalogExportFormat } from "./exports.js";
-import fontUrl from "@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url";
-import {
-  EditorSubmenu,
-  useEditorSubmenus,
-} from "@signalsafe/content-editor-react/EditorSubmenu";
 import { foreignKeyColumns } from "./columnKeys.js";
-import { EditorMenuChoice } from "@signalsafe/content-editor-react/EditorMenuChoice";
 import { Dropdown, Modal } from "react-bootstrap";
 import {
   useCallback,
@@ -39,28 +34,20 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Background,
-  Controls,
-  MiniMap,
-  ReactFlow,
-  ReactFlowProvider,
-  useNodesState,
-  useReactFlow,
-} from "@xyflow/react";
+import { ReactFlowProvider, useNodesState, useReactFlow } from "@xyflow/react";
 import type { NodeChangeset } from "@xyflow/react";
 import { EditorCommandBar } from "@signalsafe/content-editor-react/EditorCommandBar";
 import { EditorSidebarLayout } from "@signalsafe/content-editor-react/EditorSidebarLayout";
 import { EditorTabs } from "@signalsafe/content-editor-react/EditorTabs";
 import { EditorCanvasToolbar } from "@signalsafe/content-editor-react/EditorCanvasToolbar";
 import { EditorStatusBar } from "@signalsafe/content-editor-react/EditorStatusBar";
-import type { DatabaseGraph, Table } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { EditorActionIcon } from "@signalsafe/content-editor-react/EditorActionIcon";
 import {
+  saveGrouping,
   defaultGrouping,
   groupingStorageKey,
   loadGrouping,
-  saveGrouping,
   tableGroups,
   tableGroupColors,
   hiddenGroupTableIds,
@@ -72,26 +59,17 @@ import { DatabaseTree } from "./DatabaseTree.js";
 import { DatabaseProperties } from "./Properties.js";
 import { SettingsView, SourceView } from "./EditorViews.js";
 import { THEMES, useAppearance } from "./Appearance.js";
-import { RelationshipEdge } from "./RelationshipEdge.js";
-import { CanvasGroups } from "./CanvasGroups.js";
-import { TableCard } from "./TableCard.js";
-import {
-  createEdges,
-  createNodes,
-  filterCatalog,
-  groupBounds,
-  separateCanvasGroups,
-  visibleTables,
-} from "./graph.js";
-import type { GroupOrientation, TableNode } from "./graph.js";
+import { createEdges } from "./relationEdges.js";
+import { createNodes, groupBounds, separateCanvasGroups } from "./graph.js";
+import { filterCatalog, visibleTables } from "./catalogVisibility.js";
+import type { GroupOrientation } from "./canvasTypes.js";
+import type { TableNode } from "./relationCanvasTypes.js";
 import {
   resolveSelection,
   selectionKey,
   selectCanvasTable,
 } from "./selection.js";
 import type { Selection } from "./selection.js";
-const nodeTypes = { table: TableCard };
-const edgeTypes = { relationship: RelationshipEdge };
 interface Props {
   queryClient: QueryClient;
   graph: DatabaseGraph;
@@ -100,50 +78,6 @@ interface Props {
   onRefresh: () => void;
   onLogout: () => void;
   onChangeDatabase: () => void;
-}
-export function selectionBreadcrumbLabel(
-  graph: DatabaseGraph,
-  selection: Selection,
-  table: Table | undefined,
-): string | undefined {
-  switch (selection.kind) {
-    case "column":
-      return selection.column;
-    case "index":
-      return (
-        table?.indexes.find((item) => item.id === selection.objectId)?.name ??
-        selection.kind
-      );
-    case "constraint":
-      return (
-        table?.constraints.find((item) => item.id === selection.objectId)
-          ?.name ?? selection.kind
-      );
-    case "object":
-      return selectionLabel(graph, selection);
-    case "role":
-      return (
-        graph.access.roles.find((role) => role.id === selection.roleId)?.name ??
-        "Role"
-      );
-    case "permission":
-      return (
-        graph.access.objects.find((object) => object.id === selection.objectId)
-          ?.name ?? "Permissions"
-      );
-    case "permissions":
-      return "Permissions";
-    default:
-      return undefined;
-  }
-}
-function selectionBreadcrumb(
-  graph: DatabaseGraph,
-  selection: Selection,
-  table: Table | undefined,
-) {
-  const label = selectionBreadcrumbLabel(graph, selection, table);
-  return label === undefined ? [] : [{ id: selectionKey(selection), label }];
 }
 function Workspace({
   queryClient,
@@ -194,7 +128,6 @@ function Workspace({
   const [focusedTableGroup, setFocusedTableGroup] = useState<string | null>(
     null,
   );
-  const [exporting, setExporting] = useState(false);
   const [tool, setTool] = useState<Tool>("Dependencies");
   const [revision, setRevision] = useState(0);
   const [treeState, setTreeState] = useState<TreeState>(
@@ -245,27 +178,19 @@ function Workspace({
     [graph.tables, grouping, hiddenGroups],
   );
   const appearance = useAppearance();
-  const layoutSubmenus = useEditorSubmenus();
-  const [tab, setTab] = useState<string>("Canvas");
+  const {
+    tab,
+    setTab,
+    openTables,
+    openTableByTab,
+    tabItems,
+    activeTab,
+    openTable,
+    closeTable,
+  } = useTableTabs(catalog.tables, grouping);
   const [showFocusedDiagrams, setShowFocusedDiagrams] = useState(false);
-  const [openedTables, setOpenedTables] = useState<OpenTableTab[]>([]);
-  const [history, setHistory] = useState<NavigationHistory>({
-    entries: [initialState?.selection ?? { kind: "database" }],
-    index: 0,
-  });
-  const selection = useMemo<Selection>(
-    () => historySelection(history),
-    [history],
-  );
-  const setSelection = useCallback(
-    (next: Selection | ((previous: Selection) => Selection)) =>
-      setHistory((current) =>
-        pushHistory(
-          current,
-          typeof next === "function" ? next(historySelection(current)) : next,
-        ),
-      ),
-    [],
+  const { history, setHistory, selection, setSelection } = useSelectionHistory(
+    initialState?.selection ?? { kind: "database" },
   );
   const [schema, setSchema] = useState(initialState?.schema ?? "");
   const [neighbors, setNeighbors] = useState(initialState?.neighbors ?? false);
@@ -566,28 +491,7 @@ function Workspace({
     focusNeighbors,
     tree: treeState,
   };
-  const serializedState = JSON.stringify(currentState);
-  useEffect(() => {
-    if (storageError) return;
-    const timer = setTimeout(() => {
-      const state = workspaceStateSchema.parse(JSON.parse(serializedState));
-      update((saved) => ({
-        ...saved,
-        workspaces: [
-          ...saved.workspaces.filter(
-            (workspace) => workspace.id !== "auto:" + identity,
-          ),
-          {
-            id: "auto:" + identity,
-            name: "Last session",
-            connectionKey: identity,
-            state,
-          },
-        ],
-      }));
-    }, 750);
-    return () => clearTimeout(timer);
-  }, [serializedState, storageError, update, identity]);
+  useWorkspaceSession(currentState, identity, storageError, update);
   const navigateHistory = useCallback(
     (direction: number) => {
       const next = stepHistory(history, direction);
@@ -595,7 +499,7 @@ function Workspace({
       if (target) choose(target);
       setHistory(next);
     },
-    [history, choose],
+    [history, choose, setHistory],
   );
   const workspaceElement = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -655,50 +559,15 @@ function Workspace({
         : "Showing all tables.",
     );
   }
-  async function exportCatalog(format: CatalogExportFormat) {
-    setExporting(true);
-    setNotice("");
-    try {
-      const scene = {
-        title: graph.connection.database,
-        nodes,
-        edges,
-        groups: frames,
-      };
-      const artifact = await prepareCatalogExport(format, {
-        graph,
-        scene,
-        canvasMode,
-        accessSvg: () => accessActions.current?.svg() ?? "",
-        loadFont: async () => {
-          const response = await fetch(fontUrl);
-          if (!response.ok)
-            throw new Error("The export font could not be loaded.");
-          return new Uint8Array(await response.arrayBuffer());
-        },
-      });
-      downloadFile(artifact.filename, artifact.data, artifact.mediaType);
-      setNotice("Export prepared.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Export failed.");
-    } finally {
-      setExporting(false);
-    }
-  }
-  const openTables = resolveTableTabs(openedTables, catalog.tables, grouping);
-  const openTableByTab = new Map(
-    openTables.map((opened) => [opened.tabId, opened]),
+  const { exporting, exportCatalog } = useCatalogExport(
+    {
+      graph,
+      scene: { title: graph.connection.database, nodes, edges, groups: frames },
+      canvasMode,
+      accessSvg: () => accessActions.current?.svg() ?? "",
+    },
+    setNotice,
   );
-  const tabItems = [
-    "Canvas",
-    ...openTables.map((opened) => opened.tabId),
-    "SQL",
-    "Settings",
-    "Source",
-    "Tools",
-  ];
-  const activeTab =
-    tab.startsWith("table:") && !openTableByTab.has(tab) ? "Canvas" : tab;
 
   return (
     <main
@@ -841,222 +710,52 @@ function Workspace({
         aria-label="Database workspace"
         controlsTarget={controlsTarget}
         layoutActions={
-          <>
-            <Dropdown.Item
-              as="button"
-              onClick={() => setShowFocusedDiagrams(true)}
-            >
-              Focused diagrams
-            </Dropdown.Item>
-            <EditorSubmenu
-              {...layoutSubmenus.item("Graph")}
-              label="Graph"
-              menuLabel="Graph"
-              parentOpen={true}
-            >
-              <Dropdown.Item
-                as="button"
-                onClick={() => {
-                  setTab("Canvas");
-                  setFocusedTableGroup(null);
-                  if (canvasMode === "access") {
-                    accessActions.current?.fit();
-                    return;
-                  }
-                  setNeighbors(false);
-                  setSchema("");
-                  void flow.fitView({ padding: "12%", duration: 200 });
-                }}
-                title="Fit all"
-                aria-label="Fit all"
-              >
-                <i
-                  className="bi bi-arrows-fullscreen me-2"
-                  aria-hidden="true"
-                />
-                <span>Fit all</span>
-              </Dropdown.Item>
-              <Dropdown.Item
-                as="button"
-                onClick={layout}
-                aria-label="Auto layout"
-                title="Auto layout"
-              >
-                <EditorActionIcon action="templates" /> Auto layout
-              </Dropdown.Item>
-              <Dropdown.Item
-                as="button"
-                disabled={!table || canvasMode === "access"}
-                aria-label="Neighborhood"
-                aria-pressed={neighbors}
-                title="Filter the canvas and minimap to the selected table and its direct foreign-key neighbors"
-                onClick={() => {
-                  setTab("Canvas");
-                  setNeighbors((v) => !v);
-                }}
-              >
-                <i className="bi bi-diagram-3 me-2" aria-hidden="true" />
-                <span>Neighborhood</span>
-              </Dropdown.Item>
-            </EditorSubmenu>
-            <EditorSubmenu
-              {...layoutSubmenus.item("Canvas")}
-              label="Canvas"
-              menuLabel="Canvas options"
-              parentOpen={true}
-            >
-              <EditorMenuChoice
-                radio
-                label="Tables and relationships"
-                checked={canvasMode === "relations"}
-                onChange={() => {
-                  setCanvasMode("relations");
-                  setTab("Canvas");
-                }}
-              />
-              {(graph.provider.capabilities.users ||
-                graph.provider.capabilities.roles ||
-                graph.provider.capabilities.permissions) && (
-                <EditorMenuChoice
-                  radio
-                  label="Users, roles and permissions"
-                  checked={canvasMode === "access"}
-                  onChange={() => {
-                    setCanvasMode("access");
-                    setTab("Canvas");
-                  }}
-                />
-              )}
-              {canvasMode === "access" && (
-                <EditorMenuChoice
-                  label="Selected user's access paths only"
-                  checked={onlyUserAccessPaths}
-                  disabled={!accessUser && !onlyUserAccessPaths}
-                  onChange={() => setOnlyUserAccessPaths((value) => !value)}
-                />
-              )}
-              {canvasMode === "access" && (
-                <EditorMenuChoice
-                  label="Active access paths only"
-                  checked={onlyActiveAccessPaths}
-                  disabled={!accessUser && !onlyActiveAccessPaths}
-                  onChange={() => setOnlyActiveAccessPaths((value) => !value)}
-                />
-              )}
-              <EditorMenuChoice
-                label="Group tables by prefix"
-                checked={grouping.enabled}
-                onChange={() => {
-                  const next = { ...grouping, enabled: !grouping.enabled };
-                  setGrouping(next);
-                  saveGrouping(groupingKey, next);
-                }}
-              />
-              <EditorMenuChoice
-                label="Color tables by prefix"
-                checked={grouping.colorTables ?? false}
-                onChange={() => {
-                  const next = {
-                    ...grouping,
-                    colorTables: !grouping.colorTables,
-                  };
-                  setGrouping(next);
-                  saveGrouping(groupingKey, next);
-                }}
-              />
-              <EditorMenuChoice
-                label="Show grid"
-                checked={grid}
-                onChange={() => setGrid((value) => !value)}
-              />
-              <EditorMenuChoice
-                label="Show minimap"
-                checked={minimap}
-                onChange={() => setMinimap((value) => !value)}
-              />
-              <EditorMenuChoice
-                label="Show archive and migration tables"
-                checked={showAuxiliary}
-                onChange={() => {
-                  setShowAuxiliary((value) => !value);
-                  setSchema("");
-                  choose({ kind: "database" });
-                }}
-              />
-            </EditorSubmenu>
-            <EditorSubmenu
-              {...layoutSubmenus.item("Schema")}
-              label="Schema"
-              menuLabel="Schemas"
-              parentOpen={true}
-            >
-              {[
-                "",
-                ...new Set(catalog.tables.map((table) => table.schema)),
-              ].map((value) => (
-                <EditorMenuChoice
-                  key={value}
-                  radio
-                  label={value || "All schemas"}
-                  checked={schema === value}
-                  onChange={() => {
-                    setSchema(value);
-                    choose({ kind: "database" });
-                  }}
-                />
-              ))}
-            </EditorSubmenu>
-            {grouping.enabled && (
-              <>
-                <EditorSubmenu
-                  {...layoutSubmenus.item("Group orientation")}
-                  label="Group orientation"
-                  menuLabel="Group orientation"
-                  parentOpen={true}
-                >
-                  <EditorMenuChoice
-                    radio
-                    label="Compact group grid"
-                    checked={groupOrientation === "grid"}
-                    onChange={() => setGroupOrientation("grid")}
-                  />
-                  <EditorMenuChoice
-                    radio
-                    label="Tables in rows · groups stacked"
-                    checked={groupOrientation === "rows"}
-                    onChange={() => setGroupOrientation("rows")}
-                  />
-                  <EditorMenuChoice
-                    radio
-                    label="Tables in columns · groups side by side"
-                    checked={groupOrientation === "columns"}
-                    onChange={() => setGroupOrientation("columns")}
-                  />
-                </EditorSubmenu>
-                <EditorSubmenu
-                  {...layoutSubmenus.item("Groups")}
-                  label="Groups"
-                  menuLabel="Groups"
-                  parentOpen={true}
-                >
-                  <Dropdown.Item
-                    as="button"
-                    disabled={collapsedGroupCount === 0}
-                    onClick={expandAllGroups}
-                  >
-                    Expand all groups
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    as="button"
-                    disabled={collapsedGroupCount === availableGroupKeys.length}
-                    onClick={collapseAllGroups}
-                  >
-                    Collapse all groups
-                  </Dropdown.Item>
-                </EditorSubmenu>
-              </>
-            )}
-          </>
+          <ExplorerLayoutMenu
+            graph={graph}
+            catalog={catalog}
+            table={table}
+            canvasMode={canvasMode}
+            setCanvasMode={setCanvasMode}
+            setTab={setTab}
+            onFocusedDiagrams={() => setShowFocusedDiagrams(true)}
+            onFitAll={() => {
+              setTab("Canvas");
+              setFocusedTableGroup(null);
+              if (canvasMode === "access") {
+                accessActions.current?.fit();
+                return;
+              }
+              setNeighbors(false);
+              setSchema("");
+              void flow.fitView({ padding: "12%", duration: 200 });
+            }}
+            layout={layout}
+            neighbors={neighbors}
+            setNeighbors={setNeighbors}
+            accessUser={!!accessUser}
+            onlyUserAccessPaths={onlyUserAccessPaths}
+            setOnlyUserAccessPaths={setOnlyUserAccessPaths}
+            onlyActiveAccessPaths={onlyActiveAccessPaths}
+            setOnlyActiveAccessPaths={setOnlyActiveAccessPaths}
+            grouping={grouping}
+            setGrouping={setGrouping}
+            groupingKey={groupingKey}
+            grid={grid}
+            setGrid={setGrid}
+            minimap={minimap}
+            setMinimap={setMinimap}
+            showAuxiliary={showAuxiliary}
+            setShowAuxiliary={setShowAuxiliary}
+            schema={schema}
+            setSchema={setSchema}
+            choose={choose}
+            groupOrientation={groupOrientation}
+            setGroupOrientation={setGroupOrientation}
+            collapsedGroupCount={collapsedGroupCount}
+            availableGroupCount={availableGroupKeys.length}
+            expandAllGroups={expandAllGroups}
+            collapseAllGroups={collapseAllGroups}
+          />
         }
         siteTheme={{
           themes: THEMES,
@@ -1082,12 +781,7 @@ function Workspace({
           onSelect={choose}
           onOpenTable={(tableId) => {
             choose({ kind: "table", tableId });
-            setOpenedTables((current) =>
-              current.some((entry) => entry.id === tableId)
-                ? current
-                : [...current, { id: tableId, tableId }],
-            );
-            setTab("table:" + tableId);
+            openTable(tableId);
           }}
         />
         <section className="database-center" aria-label="Database views">
@@ -1102,12 +796,7 @@ function Workspace({
                 const opened = openTableByTab.get(id);
                 return opened ? `Close ${opened.label} table` : undefined;
               }}
-              onClose={(id) => {
-                setOpenedTables((current) =>
-                  current.filter((entry) => "table:" + entry.id !== id),
-                );
-                if (tab === id) setTab("Canvas");
-              }}
+              onClose={closeTable}
               panelId={(id) => {
                 const opened = openTableByTab.get(id);
                 return `${tabId}-panel-${opened ? "table-" + opened.id : id}`;
@@ -1158,64 +847,30 @@ function Workspace({
                 />
               )}
               {activeTab === "Canvas" && canvasMode === "relations" && (
-                <ReactFlow<TableNode>
-                  forceColorMode={appearance.mode}
+                <RelationCanvas
+                  mode={appearance.mode}
                   nodes={nodes}
                   edges={edges}
-                  nodeTypes={nodeTypes}
-                  edgeTypes={edgeTypes}
-                  onNodesChange={handleNodesChange}
-                  onNodeClick={(_e, node) =>
-                    choose({ kind: "table", tableId: node.id })
-                  }
-                  onPaneClick={() => choose({ kind: "database" })}
-                  nodesConnectable={false}
-                  edgesReconnectable={false}
-                  deleteKeyCode={null}
-                  minZoom={0.01}
-                  maxZoom={1.8}
+                  handleNodesChange={handleNodesChange}
+                  choose={choose}
                   defaultViewport={
                     initialState?.viewport ?? { x: 0, y: 0, zoom: 1 }
                   }
-                  onMoveEnd={(_event, value) => setViewport(value)}
-                  fitViewOptions={{ padding: "12%", maxZoom: 0.95 }}
-                  onlyRenderVisibleElements
-                >
-                  <CanvasGroups
-                    groups={frames}
-                    focusedKey={focusedTableGroup}
-                    onToggle={toggleGroup}
-                    onFocus={(group) => {
-                      setFocusedTableGroup(group.key);
-                      void flow.fitBounds(group, {
-                        padding: "10%",
-                        duration: 200,
-                      });
-                    }}
-                  />
-                  {grid && (
-                    <Background
-                      gap={24}
-                      size={1}
-                      color="var(--bs-border-color)"
-                    />
-                  )}
-                  {minimap && (
-                    <MiniMap
-                      pannable
-                      zoomable
-                      nodeColor={(node) =>
-                        node.id === selectedTableId
-                          ? "var(--bs-primary-text-emphasis)"
-                          : "var(--bs-secondary-color)"
-                      }
-                      nodeStrokeColor="var(--bs-emphasis-color)"
-                      nodeStrokeWidth={2}
-                      maskColor="color-mix(in srgb, var(--bs-body-bg) 75%, transparent)"
-                    />
-                  )}
-                  <Controls showInteractive={false} />
-                </ReactFlow>
+                  setViewport={setViewport}
+                  frames={frames}
+                  focusedTableGroup={focusedTableGroup}
+                  toggleGroup={toggleGroup}
+                  setFocusedTableGroup={setFocusedTableGroup}
+                  onFocusGroup={(group) => {
+                    void flow.fitBounds(group, {
+                      padding: "10%",
+                      duration: 200,
+                    });
+                  }}
+                  grid={grid}
+                  minimap={minimap}
+                  selectedTableId={selectedTableId}
+                />
               )}
               {canvasMode === "relations" && tables.length === 0 && (
                 <div className="view-placeholder">
@@ -1247,18 +902,8 @@ function Workspace({
                 active={tab === "table:" + opened.id}
                 onSelect={choose}
                 onOpenTable={(tableId, filters) => {
-                  const id =
-                    "reference:" +
-                    encodeURIComponent(referencedRowKey(tableId, filters));
                   choose({ kind: "table", tableId });
-                  if (!openedTables.some((entry) => entry.id === id)) {
-                    setOpenedTables((current) =>
-                      current.some((entry) => entry.id === id)
-                        ? current
-                        : [...current, { id, tableId, filters }],
-                    );
-                  }
-                  setTab("table:" + id);
+                  openTable(tableId, filters);
                 }}
               />
             </div>
