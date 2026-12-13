@@ -196,3 +196,14 @@ test("a crowded edge keeps its name in a free callout with a connector", () => {
     label.y + label.height / 2 < 450 || label.y - label.height / 2 > 550,
   );
 });
+
+test("routing terminates safely when browser measurements contain a non-finite coordinate", () => {
+  const end = { x: 10, y: 10 };
+  assert.deepEqual(orthogonalRoute({ x: NaN, y: 0 }, end, [], 0), [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    end,
+  ]);
+  assert.deepEqual(orthogonalRoute({ x: 0, y: NaN }, end, [], 0), []);
+  assert.deepEqual(orthogonalRoute({ x: NaN, y: NaN }, end, [], 0), []);
+});

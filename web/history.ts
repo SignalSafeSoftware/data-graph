@@ -4,14 +4,14 @@ export interface NavigationHistory {
   entries: Selection[];
   index: number;
 }
+export function historySelection(history: NavigationHistory): Selection {
+  return history.entries[history.index] ?? { kind: "database" };
+}
 export function pushHistory(
   history: NavigationHistory,
   next: Selection,
 ): NavigationHistory {
-  if (
-    selectionKey(history.entries[history.index] ?? { kind: "database" }) ===
-    selectionKey(next)
-  )
+  if (selectionKey(historySelection(history)) === selectionKey(next))
     return history;
   const entries = [...history.entries.slice(0, history.index + 1), next].slice(
     -100,

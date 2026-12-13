@@ -571,3 +571,37 @@ test("login submission treats omitted text controls as empty and clears credenti
   });
   assert.equal(screen.getByLabelText<HTMLInputElement>("Password").value, "");
 });
+
+test("queued column measurements tolerate a name target detached before observer delivery", () => {
+  const originalObserver = globalThis.ResizeObserver;
+  let notify: () => void = () => assert.fail("No resize callback registered");
+  class QueuedColumnObserver implements ResizeObserver {
+    constructor(callback: ResizeObserverCallback) {
+      notify = () => callback([], this);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  globalThis.ResizeObserver = QueuedColumnObserver;
+  try {
+    const view = render(
+      h(ColumnSettingsTable, {
+        columns: [
+          { name: "id", alias: "", shown: true, sizing: "auto", width: 100 },
+        ],
+        onChange: () => assert.fail("Measurement must not edit preferences"),
+      }),
+    );
+    const text = view.container.querySelector(".column-name-text");
+    assert.ok(text);
+    text.remove();
+    act(() => notify());
+    assert.ok(
+      screen.getByRole("table", { name: "Data table column settings" }),
+    );
+  } finally {
+    cleanup();
+    globalThis.ResizeObserver = originalObserver;
+  }
+});

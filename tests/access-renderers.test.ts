@@ -61,6 +61,17 @@ test("access renderers support omitted labels, routes and style while forwarding
       },
     },
   ];
+  const labeled = edges[1];
+  assert.ok(labeled?.data);
+  edges.push({
+    id: "unmarked",
+    type: "access",
+    source: "one",
+    target: "two",
+    sourceHandle: "out",
+    targetHandle: "in",
+    data: { ...labeled.data, label: "Unmarked grant" },
+  });
   const Flow = ReactFlow<AccessNode, AccessEdge>;
   const view = render(
     createElement(Flow, {
@@ -92,5 +103,10 @@ test("access renderers support omitted labels, routes and style while forwarding
       '.react-flow__edge[data-id="route"] path[marker-end]',
     ),
   );
+  const unmarked = view.container.querySelector(
+    '.react-flow__edge[data-id="unmarked"] path',
+  );
+  assert.ok(unmarked);
+  assert.equal(unmarked.hasAttribute("marker-end"), false);
   assert.deepEqual(fitSelectionNodes(nodes, edges, undefined, false), []);
 });

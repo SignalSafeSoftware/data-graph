@@ -84,7 +84,7 @@ export function layoutAccessCanvas(
   return {
     nodes: nodes.map((node) => ({
       ...node,
-      position: packed.positions.get(node.id) ?? node.position,
+      position: { ...node.position, ...packed.positions.get(node.id) },
     })),
     edges: model.edges.filter(
       (edge) => visible.has(edge.source) && visible.has(edge.target),

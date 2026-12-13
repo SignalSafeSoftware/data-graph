@@ -327,7 +327,7 @@ function TreeRowIcon({
       <button
         type="button"
         className="editor-icon-action tree-table-open"
-        aria-label={`Open ${row.tableName ?? row.label} table tab`}
+        aria-label={`Open ${row.tableName} table tab`}
         title="Open table · Data"
         onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => {

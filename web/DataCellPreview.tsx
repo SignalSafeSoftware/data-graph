@@ -23,11 +23,9 @@ export function DataCellPreview({
   useLayoutEffect(() => {
     const element = container.current;
     const measure = () => {
-      const width = element?.clientWidth ?? 0;
-      setOverflowing(
-        width > 0 &&
-          (content.current?.getBoundingClientRect().width ?? 0) > width,
-      );
+      const width = container.current?.clientWidth ?? 0;
+      const contentWidth = content.current?.getBoundingClientRect().width ?? 0;
+      setOverflowing(width > 0 && contentWidth > width);
     };
     measure();
     const observer = new ResizeObserver(measure);

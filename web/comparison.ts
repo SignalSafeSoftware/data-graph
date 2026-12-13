@@ -20,7 +20,7 @@ function stable(value: unknown): string {
         .join(",") +
       "}"
     );
-  return JSON.stringify(value) ?? "null";
+  return JSON.stringify(value);
 }
 function catalog(graph: DatabaseGraph, other: DatabaseGraph) {
   const entries = new Map<string, CatalogEntry>();
