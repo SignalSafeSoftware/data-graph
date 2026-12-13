@@ -94,14 +94,13 @@ function grantState(
 }
 function activeMembershipPath(
   graph: DatabaseGraph,
-  from: string,
+  role: DatabaseRole,
   to: string,
 ): string[] | null {
+  const from = role.id;
   if (graph.connection.adapter === "mysql")
     return membershipPath(graph, from, to);
-  const usable = new Set(
-    graph.access.roles.find((role) => role.id === from)?.usableRoleIds ?? [],
-  );
+  const usable = new Set(role.usableRoleIds);
   const queue = [[from]],
     seen = new Set([from]);
   for (const path of queue) {
@@ -207,7 +206,7 @@ function traceAccessPaths(
       if (!grant.granteeId) continue;
       const path =
         state === "active"
-          ? activeMembershipPath(graph, role.id, grant.granteeId)
+          ? activeMembershipPath(graph, role, grant.granteeId)
           : membershipPath(graph, role.id, grant.granteeId);
       markMembershipPath(marks, path, state);
     }

@@ -113,12 +113,13 @@ export function Login({
                 name="adapter"
                 value={adapter}
                 onChange={(event) => {
-                  const value = adapterSchema.parse(event.target.value);
-                  setAdapter(value);
-                  setPort(
-                    databaseAdapters.find((item) => item.id === value)
-                      ?.defaultPort ?? 5432,
-                  );
+                  const value = adapterSchema.parse(event.currentTarget.value);
+                  for (const item of databaseAdapters) {
+                    if (item.id === value) {
+                      setAdapter(item.id);
+                      setPort(item.defaultPort);
+                    }
+                  }
                 }}
               >
                 {databaseAdapters.map((adapter) => (

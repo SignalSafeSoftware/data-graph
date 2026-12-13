@@ -391,6 +391,12 @@ test("access workspace menus keep role context, access options and exported over
   );
   await click(screen.getByRole("button", { name: "Export SVG" }));
   await screen.findByText("Export prepared.");
+  await click(screen.getByRole("tab", { name: "SQL" }));
+  assert.equal(document.querySelector(".access-canvas-context"), null);
+  await click(screen.getByRole("button", { name: "Export" }));
+  await click(screen.getByRole("button", { name: "Export SVG" }));
+  await screen.findByText("Export prepared.");
+  await click(screen.getByRole("tab", { name: "Canvas" }));
   await submenu("Canvas");
   await click(
     screen.getByRole("menuitemradio", { name: "Tables and relationships" }),
