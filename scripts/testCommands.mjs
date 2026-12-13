@@ -9,12 +9,19 @@ const systemDirectories = [
   "/opt/homebrew/bin",
   "/Applications/Docker.app/Contents/Resources/bin",
 ];
-export function testCommand(name) {
-  for (const directory of systemDirectories) {
+export function testCommand(
+  name,
+  {
+    directories = systemDirectories,
+    access = accessSync,
+    realpath = realpathSync,
+  } = {},
+) {
+  for (const directory of directories) {
     const candidate = join(directory, name);
     try {
-      accessSync(candidate, constants.X_OK);
-      return realpathSync(candidate);
+      access(candidate, constants.X_OK);
+      return realpath(candidate);
     } catch {
       // This installation does not provide the command in this system directory.
     }

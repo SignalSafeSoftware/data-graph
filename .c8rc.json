@@ -5,10 +5,11 @@
     "shared/**/*.ts",
     "web/**/*.ts",
     "web/**/*.tsx",
-    "vite.config.ts"
+    "vite.config.ts",
+    "scripts/**/*.mjs"
   ],
   "exclude": ["**/*.d.ts"],
-  "extension": [".ts", ".tsx"],
+  "extension": [".ts", ".tsx", ".mjs"],
   "reporter": ["lcov", "text-summary", "json-summary"],
   "reports-dir": "coverage"
 }

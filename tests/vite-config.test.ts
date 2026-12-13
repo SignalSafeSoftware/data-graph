@@ -3,7 +3,29 @@ import assert from "node:assert/strict";
 import postcss from "postcss";
 import type { Result } from "postcss";
 import type { Alias } from "vite";
-import config from "../vite.config.js";
+import config, { browserDependencyBoundary } from "../vite.config.js";
+
+test("the browser graph rejects affected transitive tool modules before shipping", () => {
+  assert.ok(config.plugins?.includes(browserDependencyBoundary));
+  for (const id of [
+    "/project/node_modules/diff/lib/index.js",
+    "/project/node_modules/flat/index.js",
+    "C:\\project\\node_modules\\picomatch\\index.js",
+    "/project/node_modules/eslint/node_modules/uri-js/dist/es5/uri.all.js",
+    "/project/node_modules/flat",
+  ])
+    assert.throws(
+      () => browserDependencyBoundary.moduleParsed({ id }),
+      /Unexpected dependency in the browser module graph/,
+    );
+  for (const id of [
+    "/project/node_modules/diffable/index.js",
+    "/project/node_modules/flatten/index.js",
+    "/project/node_modules/@signalsafe/content-editor-react/dist/EditorTabs.js",
+    "/project/web/flat/index.js",
+  ])
+    assert.doesNotThrow(() => browserDependencyBoundary.moduleParsed({ id }));
+});
 
 async function processImport(params: string) {
   const options = config.css?.postcss;
