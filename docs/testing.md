@@ -4,6 +4,7 @@ Node.js 24.15 or newer is required.
 
 ```sh
 npm ci --ignore-scripts
+npm audit --audit-level=info --include=dev --include=optional --include=peer
 npm run check
 npm run format:check
 npx playwright install chromium
@@ -45,7 +46,9 @@ To activate coverage reporting for the existing SonarCloud project:
 2. In the project's **Administration → Analysis Method**, turn off **Automatic Analysis** after the CI workflow is ready. Automatic analysis does not import coverage reports and cannot run alongside CI analysis.
 3. Run the Verify workflow or push the CI configuration. Confirm the **SonarCloud analysis** job succeeds and imports `coverage/lcov.info` before checking the project's Coverage metric.
 
-The pinned official SonarSource authentication action exchanges GitHub's job identity for a short-lived token scoped to the bound project. Only the scanner step receives it; no persistent `SONAR_TOKEN` secret is required. Existing quality-gate conditions remain unchanged. See [SonarCloud's JavaScript/TypeScript coverage setup](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/test-coverage/javascript-typescript-test-coverage) and [official secretless authentication action](https://github.com/SonarSource/sonarqube-auth-action).
+The pinned official SonarSource authentication action exchanges GitHub's job identity for a short-lived token scoped to the bound project. Only the scanner step receives it; no persistent `SONAR_TOKEN` secret is required. The scanner waits for the project's configured quality gate; completion also requires reviewing the current code and dependency inventories. See [SonarCloud's JavaScript/TypeScript coverage setup](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/test-coverage/javascript-typescript-test-coverage) and [official secretless authentication action](https://github.com/SonarSource/sonarqube-auth-action).
+
+Every Verify run also audits the full committed npm dependency graph at all advisory severities, including development, optional and peer dependencies. This runs on the default branch as well as pull requests, so newly disclosed advisories affecting unchanged locks fail verification. The separate dependency-review job retains its high-severity change review, and container security retains its complete SARIF inventory. Review the dedicated Sonar dependency-risk inventory separately; a successful npm audit does not establish the absence of Sonar findings or license clearance.
 
 ### Adapter integration tests
 

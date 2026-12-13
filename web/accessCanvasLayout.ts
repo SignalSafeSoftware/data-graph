@@ -1,8 +1,7 @@
 import { paddedGroupBounds } from "./canvasGroupGeometry.js";
 import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { AccessModel, AccessNode } from "./accessCanvasTypes.js";
-import { ACCESS_WIDTH } from "./accessCanvasTypes.js";
-import { ACCESS_HEIGHT } from "./accessCanvasTypes.js";
+import { ACCESS_WIDTH, ACCESS_HEIGHT } from "./accessCanvasTypes.js";
 import { displayTableName, tableGroups } from "./grouping.js";
 import type { Grouping } from "./grouping.js";
 import type { GroupOrientation, GroupBounds } from "./canvasTypes.js";

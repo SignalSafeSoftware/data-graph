@@ -1,8 +1,16 @@
 # Dependency risk boundaries
 
-Reviewed December 12, 2026 against the locked dependency graph. The npm audit
+Reviewed December 13, 2026 against the locked dependency graph. The npm audit
 database reports zero vulnerabilities, but Sonar reports additional advisories.
 These are separate results; an npm audit result does not dismiss a Sonar finding.
+
+The full-graph npm audit covers 823 resolved dependency entries, including production,
+development, optional and peer scopes. Verify now runs that audit at every advisory
+severity on branch pushes and pull requests; it does not rely only on the high-severity
+dependency diff. Current open GitHub Dependabot and code-scanning inventories are
+also checked separately. Any existing Sonar Safe decision requires the specific
+reachability and version boundaries below; an unchanged dependency is not treated
+as patched.
 
 The latest non-prerelease registry versions checked were `diff` 9.0.0, `flat`
 6.0.1, `picomatch` 4.0.7, `pg-protocol` 1.16.1 and `uri-js` 4.4.1. Their active
