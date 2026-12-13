@@ -2,7 +2,7 @@ import type {
   DatabaseAccess,
   PermissionGrant,
   AccessObject,
-} from "./contracts.js";
+} from "./contracts/access.js";
 export type MysqlRoleMode = "session" | "defaults" | "none" | "selected";
 export interface PermissionReason {
   grant: PermissionGrant;
@@ -56,27 +56,6 @@ export function rolePaths(access: DatabaseAccess, seeds: string[]) {
         queue.push([...path, edge.roleId]);
   }
   return paths;
-}
-export function mysqlSchemaMatches(
-  pattern: string,
-  database: string,
-  literal: boolean,
-) {
-  if (literal) return pattern === database;
-  let expression = "^";
-  let escaped = false;
-  for (const char of pattern) {
-    if (!escaped && char === "\\") {
-      escaped = true;
-      continue;
-    }
-    if (!escaped && char === "%") expression += ".*";
-    else if (!escaped && char === "_") expression += ".";
-    else expression += char.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-    escaped = false;
-  }
-  if (escaped) expression += "\\\\";
-  return new RegExp(expression + "$", "s").test(database);
 }
 type MysqlAnalysis = NonNullable<DatabaseAccess["mysqlAnalysis"]>;
 type Role = DatabaseAccess["roles"][number];

@@ -1,6 +1,6 @@
 import { isDatabaseUser, isDatabaseRole } from "./access.js";
 import { z } from "zod";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 export const selectionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("database") }),
   z.strictObject({ kind: z.literal("permissions") }),

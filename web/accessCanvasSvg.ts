@@ -1,6 +1,7 @@
-import type { GroupBounds } from "./graph.js";
-import type { AccessNode, AccessEdge } from "./accessCanvasModel.js";
-import { ACCESS_WIDTH, ACCESS_HEIGHT } from "./accessCanvasModel.js";
+import type { GroupBounds } from "./canvasTypes.js";
+import type { AccessNode, AccessEdge } from "./accessCanvasTypes.js";
+import { ACCESS_WIDTH } from "./accessCanvasTypes.js";
+import { ACCESS_HEIGHT } from "./accessCanvasTypes.js";
 function xml(value: string) {
   return value
     .replaceAll("&", "&amp;")

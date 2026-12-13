@@ -1,4 +1,5 @@
-import type { AccessObject, DatabaseGraph } from "../shared/contracts.js";
+import type { AccessObject } from "../shared/contracts/access.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { roleName } from "./access.js";
 export function membershipPath(
   graph: DatabaseGraph,

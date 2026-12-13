@@ -1,7 +1,13 @@
-import { adapterSchema, databaseAdapters } from "../shared/contracts.js";
+import {
+  adapterSchema,
+  databaseAdapters,
+} from "../shared/contracts/connection.js";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import type { Connection, Login as LoginInput } from "../shared/contracts.js";
+import type {
+  Connection,
+  Login as LoginInput,
+} from "../shared/contracts/connection.js";
 interface Props {
   defaultServer: string;
   connection?: Connection | undefined;
@@ -46,54 +52,6 @@ export function Login({
   }
   return (
     <main className="login-page">
-      <section className="login-story">
-        <div className="brand">
-          <span className="brand-icon">▦</span> SignalSafe <b>Database Graph</b>
-        </div>
-        <div className="story-main">
-          <span className="eyebrow">YOUR SCHEMA, CONNECTED</span>
-          <h1>
-            Find your way
-            <br />
-            through the database.
-          </h1>
-          <p>
-            Tables, columns, and relationships.
-            <br />
-            One connected view of your database schema.
-          </p>
-          <div className="schema-illustration" aria-hidden="true">
-            <div className="mini-table">
-              <b>▦ customers</b>
-              <span>
-                <i>PK</i> id <em>bigint</em>
-              </span>
-              <span>
-                name <em>text</em>
-              </span>
-              <span>
-                email <em>text</em>
-              </span>
-            </div>
-            <div className="relation-line" />
-            <div className="mini-table second">
-              <b>▦ orders</b>
-              <span>
-                <i>PK</i> id <em>bigint</em>
-              </span>
-              <span>
-                <i>FK</i> customer_id <em>bigint</em>
-              </span>
-              <span>
-                created_at <em>timestamp</em>
-              </span>
-            </div>
-          </div>
-        </div>
-        <p className="story-foot">
-          READ-ONLY BY DESIGN <span>●</span> LIVE SCHEMA METADATA
-        </p>
-      </section>
       <section className="login-side">
         <form
           className="login-form"

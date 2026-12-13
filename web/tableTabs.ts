@@ -1,5 +1,5 @@
 import type { TableFilter } from "@signalsafe/data-table/configuration";
-import type { Table } from "../shared/contracts.js";
+import type { Table } from "../shared/contracts/catalog.js";
 import { displayTablePath } from "./grouping.js";
 import type { Grouping } from "./grouping.js";
 export interface OpenTableTab {

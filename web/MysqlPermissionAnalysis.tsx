@@ -1,5 +1,6 @@
+import { MYSQL_ACCESS_STATUS } from "./mysqlPermissionPresentation.js";
 import { useState } from "react";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import {
   analyzeMysqlPermission,
   MYSQL_OBJECT_PRIVILEGES,
@@ -11,11 +12,6 @@ import type {
 } from "../shared/mysqlPermissionAnalysis.js";
 import type { Selection } from "./selection.js";
 import { roleName } from "./access.js";
-export const MYSQL_ACCESS_STATUS = {
-  allowed: "Allowed by metadata",
-  "not-granted": "Not granted in this context",
-  unknown: "Unknown — incomplete metadata",
-} as const;
 export function MysqlPermissionResultView({
   graph,
   result,

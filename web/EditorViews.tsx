@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { GroupingSettings } from "./GroupingSettings.js";
 import type { Grouping } from "./grouping.js";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 export function SettingsView({
   grouping,
   graph,

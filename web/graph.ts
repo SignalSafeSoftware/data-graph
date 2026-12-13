@@ -1,3 +1,7 @@
+import type { Point } from "./routing.js";
+import type { TableNode } from "./relationCanvasTypes.js";
+import type { GroupBounds, GroupOrientation } from "./canvasTypes.js";
+import { TABLE_WIDTH, ROW_HEIGHT, tableHeight } from "./tableGeometry.js";
 import {
   groupCaption,
   paddedGroupBounds,
@@ -5,28 +9,11 @@ import {
 } from "./canvasGroupGeometry.js";
 import { compareGraphKeys } from "./graphOrdering.js";
 import { packCanvasGroups } from "./canvasPacking.js";
-import { filterAccess } from "./access.js";
-import { orthogonalRoute, routeLabel, routingPort } from "./routing.js";
-import type { Point, Obstacle, RouteLabel } from "./routing.js";
 import { namedGroups, tableGroups } from "./grouping.js";
 import type { Grouping, TableGroup } from "./grouping.js";
 import dagre from "@dagrejs/dagre";
-import { MarkerType } from "@xyflow/react";
-import type { Node, Edge } from "@xyflow/react";
-import type { DatabaseGraph, Table, ForeignKey } from "../shared/contracts.js";
-export type TableNode = Node<
-  {
-    table: Table;
-    displayName?: string;
-    groupColors?: { background?: string; foreground?: string };
-    showIndexes?: boolean;
-    foreignKeyColumns?: string[];
-    layoutKey?: string;
-    selectedColumn?: string | null;
-    onSelectColumn?: (tableId: string, column: string) => void;
-  },
-  "table"
->;
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
+import type { Table } from "../shared/contracts/catalog.js";
 function layoutGrouping(grouping: Grouping) {
   return {
     enabled: grouping.enabled,
@@ -38,120 +25,11 @@ function layoutGrouping(grouping: Grouping) {
       })),
   };
 }
-export type GroupOrientation = "rows" | "columns" | "grid";
-export const TABLE_WIDTH = 340;
-export const ROW_HEIGHT = 29;
-export function columnHandle(
-  name: string,
-  side: "source" | "target",
-  position?: "left" | "right",
-): string {
-  return (
-    side + ":" + encodeURIComponent(name) + (position ? ":" + position : "")
-  );
-}
-/** Archive schemas and Alembic bookkeeping are optional catalog details. */
-export function filterCatalog(
-  graph: DatabaseGraph,
-  showAuxiliary: boolean,
-): DatabaseGraph {
-  const tables = graph.tables
-    .filter(
-      (table) =>
-        (table.kind !== "view" || graph.provider.capabilities.views) &&
-        (table.kind !== "materialized view" ||
-          graph.provider.capabilities.materializedViews) &&
-        (showAuxiliary ||
-          (table.schema !== "archive" &&
-            !table.schema.endsWith("_archive") &&
-            !/^alembic_version(?:_|$)/.test(table.name))),
-    )
-    .map((table) => {
-      const capabilities = graph.provider.capabilities;
-      if (
-        (capabilities.viewDefinitions || table.definition === null) &&
-        (capabilities.indexes || table.indexes.length === 0) &&
-        table.constraints.every((constraint) =>
-          capabilities.constraints.includes(constraint.kind),
-        )
-      )
-        return table;
-      return {
-        ...table,
-        definition: graph.provider.capabilities.viewDefinitions
-          ? table.definition
-          : null,
-        indexes: graph.provider.capabilities.indexes ? table.indexes : [],
-        constraints: table.constraints.filter((constraint) =>
-          graph.provider.capabilities.constraints.includes(constraint.kind),
-        ),
-      };
-    });
-  const ids = new Set(tables.map((table) => table.id));
-  const access = filterAccess(graph, ids, showAuxiliary);
-  const objects = graph.objects.filter(
-    (object) =>
-      graph.provider.capabilities.objects.includes(object.kind) &&
-      (!object.tableId || ids.has(object.tableId)) &&
-      (showAuxiliary ||
-        (object.schema !== "archive" && !object.schema.endsWith("_archive"))),
-  );
-  const entityIds = new Set([
-    ...tables.map((table) => "relation:" + table.id),
-    ...objects.map((object) => object.id),
-  ]);
-  const dependencies = graph.dependencies.filter(
-    (edge) => entityIds.has(edge.source) && entityIds.has(edge.target),
-  );
-  if (
-    objects.length === graph.objects.length &&
-    dependencies.length === graph.dependencies.length &&
-    access === graph.access &&
-    tables.length === graph.tables.length &&
-    tables.every((table, index) => table === graph.tables[index])
-  )
-    return graph;
-  return {
-    ...graph,
-    access,
-    objects,
-    dependencies,
-    health: {
-      ...graph.health,
-      relations: graph.health.relations.filter((item) => ids.has(item.tableId)),
-      indexes: graph.health.indexes.filter((item) => ids.has(item.tableId)),
-    },
-    tables,
-    foreignKeys: graph.foreignKeys.filter(
-      (key) => ids.has(key.source) && ids.has(key.target),
-    ),
-  };
-}
-export function visibleTables(
-  graph: DatabaseGraph,
-  schema: string,
-  selected: string | null,
-  neighbors: boolean,
-): Table[] {
-  let tables = graph.tables.filter((t) => !schema || t.schema === schema);
-  if (neighbors && selected) {
-    const ids = new Set([selected]);
-    for (const f of graph.foreignKeys) {
-      if (f.source === selected) ids.add(f.target);
-      if (f.target === selected) ids.add(f.source);
-    }
-    tables = tables.filter((t) => ids.has(t.id));
-  }
-  return tables;
-}
 const TABLE_GAP = 320;
 const GROUP_GAP = 440;
 const GROUP_CAPTION_SPACE = 50;
 const LAYOUT_MARGIN = 35;
 const TARGET_LAYOUT_ASPECT = 1.4;
-export function tableHeight(table: Table): number {
-  return 64 + table.columns.length * ROW_HEIGHT;
-}
 function packTableGroup(
   group: TableGroup,
   orientation: GroupOrientation,
@@ -357,161 +235,6 @@ export function reflowGroups(
       (hiddenGroups.has(group.key) ? collapsedExtent : extent) + GROUP_GAP;
   }
   return result;
-}
-export type Relationship = Edge<
-  { foreignKey: ForeignKey; route?: Point[]; label?: RouteLabel },
-  "relationship"
->;
-interface RelationshipRouting {
-  obstacles: Obstacle[];
-  congestion: Map<string, number>;
-  labels: Obstacle[];
-  lane: number;
-}
-function columnPoint(
-  node: TableNode | undefined,
-  index: number,
-  side: "left" | "right",
-): Point | undefined {
-  if (!node) return undefined;
-  return {
-    x:
-      node.position.x +
-      (side === "right" ? (node.measured?.width ?? TABLE_WIDTH) : 0),
-    y: node.position.y + 39 + (index + 0.5) * ROW_HEIGHT,
-  };
-}
-function columnPort(
-  point: Point | undefined,
-  index: number,
-  side: "left" | "right",
-  routing: RelationshipRouting,
-) {
-  if (!point || index < 0) return undefined;
-  return routingPort(point, side, routing.obstacles, routing.lane);
-}
-function relationshipRoute(
-  sourceNode: TableNode | undefined,
-  targetNode: TableNode | undefined,
-  column: string,
-  target: string,
-  name: string,
-  routing: RelationshipRouting,
-) {
-  const reverse =
-    !!sourceNode &&
-    !!targetNode &&
-    sourceNode.position.x > targetNode.position.x;
-  const sourceIndex =
-    sourceNode?.data.table.columns.findIndex((item) => item.name === column) ??
-    -1;
-  const targetIndex =
-    targetNode?.data.table.columns.findIndex((item) => item.name === target) ??
-    -1;
-  const sourceSide = reverse ? "left" : "right",
-    targetSide = reverse ? "right" : "left";
-  const sourcePoint = columnPoint(sourceNode, sourceIndex, sourceSide),
-    targetPoint = columnPoint(targetNode, targetIndex, targetSide);
-  const sourcePort = columnPort(sourcePoint, sourceIndex, sourceSide, routing),
-    targetPort = columnPort(targetPoint, targetIndex, targetSide, routing);
-  const route =
-    sourcePort && targetPort
-      ? orthogonalRoute(
-          sourcePort,
-          targetPort,
-          routing.obstacles,
-          routing.lane++,
-          routing.congestion,
-        )
-      : [];
-  const labelPoints =
-    sourcePoint && targetPoint ? [sourcePoint, ...route, targetPoint] : route;
-  const label = routeLabel(
-    labelPoints,
-    routing.obstacles,
-    routing.labels,
-    name,
-  );
-  return { reverse, route, label };
-}
-export function createEdges(
-  graph: DatabaseGraph,
-  tables: Table[],
-  selected: string | null,
-  nodes: TableNode[] = [],
-): Relationship[] {
-  const ids = new Set(tables.map((t) => t.id));
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const obstacles: Obstacle[] = nodes
-    .filter((node) => !node.hidden && ids.has(node.id))
-    .map((node) => ({
-      x: node.position.x,
-      y: node.position.y,
-      width: node.measured?.width ?? TABLE_WIDTH,
-      height: node.measured?.height ?? tableHeight(node.data.table),
-    }));
-  const routing: RelationshipRouting = {
-    obstacles,
-    congestion: new Map(),
-    labels: [],
-    lane: 0,
-  };
-  return graph.foreignKeys
-    .filter((f) => ids.has(f.source) && ids.has(f.target))
-    .flatMap((f) =>
-      f.sourceColumns.map((column, index) => {
-        const target = f.targetColumns[index];
-        if (target === undefined) throw new Error("Incomplete foreign key");
-        const highlighted = f.source === selected || f.target === selected;
-        const { reverse, route, label } = relationshipRoute(
-          byId.get(f.source),
-          byId.get(f.target),
-          column,
-          target,
-          f.name,
-          routing,
-        );
-        return {
-          id: f.id + ":" + index,
-          source: f.source,
-          target: f.target,
-          sourceHandle: columnHandle(
-            column,
-            "source",
-            reverse ? "left" : undefined,
-          ),
-          targetHandle: columnHandle(
-            target,
-            "target",
-            reverse ? "right" : undefined,
-          ),
-          type: "relationship",
-          markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-          style: {
-            stroke: highlighted ? "var(--bs-primary)" : "var(--bs-body-color)",
-            strokeWidth: highlighted ? 2.5 : 1.8,
-            opacity: selected && !highlighted ? 0.25 : 1,
-          },
-          data: {
-            foreignKey: f,
-            ...(route.length ? { route } : {}),
-            ...(label ? { label } : {}),
-          },
-          ariaLabel: f.name + ": " + column + " references " + target,
-        };
-      }),
-    );
-}
-
-export interface GroupBounds {
-  key: string;
-  label: string;
-  count: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  hidden: boolean;
 }
 export function groupBounds(
   nodes: TableNode[],

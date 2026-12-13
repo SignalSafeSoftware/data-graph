@@ -1,0 +1,106 @@
+/* Column settings use the shared table and Bootstrap form controls. */
+.column-size-controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.column-size-controls select {
+  width: auto;
+  min-width: 10.5rem;
+}
+.column-width-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.column-width-control input {
+  width: 6rem;
+}
+
+.column-order-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+}
+.column-order-grip:active {
+  cursor: grabbing;
+}
+.column-order-grip:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+tr[data-drag-over] {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+
+.column-settings-table {
+  --dt-static-padding: 0.15rem 0.35rem;
+}
+.column-settings-table :is(.column-order-cell, .column-visibility-cell) {
+  width: 1%;
+  white-space: nowrap;
+}
+.column-settings-table .column-order-cell {
+  padding-inline: 2px;
+}
+.column-settings-table .column-order-cell > button.column-order-grip {
+  min-width: 0;
+  width: max-content;
+  min-height: 1.6rem;
+  padding: 0;
+  cursor: grab;
+}
+.column-settings-table .column-size-controls {
+  gap: 0.25rem;
+}
+.column-settings-table .column-width-control {
+  flex-shrink: 0;
+  margin: 0;
+}
+.column-settings-table .column-width-control input {
+  width: 4.5rem;
+}
+.column-settings-table :is(.form-control, .form-select) {
+  min-height: 1.6rem;
+  height: 1.6rem;
+  padding-block: 0.1rem;
+  font-size: inherit;
+}
+.column-settings-table input[type="checkbox"] {
+  width: 1em;
+  height: 1em;
+  min-width: 1em;
+  min-height: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+.column-settings-table .column-name-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+.column-settings-table .column-size-controls select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.column-settings-table input[aria-label^="Alias"] {
+  min-width: 7rem;
+}
+
+.settings-view .group-settings {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.group-settings .form-control {
+  width: 100%;
+  min-width: 0;
+}

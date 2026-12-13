@@ -1,4 +1,4 @@
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import type { Selection } from "./selection.js";
 export interface HealthFinding {
   id: string;

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { DataTable } from "@signalsafe/data-table/DataTable";
 import type { TableConfig } from "@signalsafe/data-table/configuration";
-import type { Connection } from "../shared/contracts.js";
+import type { Connection } from "../shared/contracts/connection.js";
 import { sqlRequestSchema, sqlResultSchema } from "../shared/sql.js";
 import type { SqlResult } from "../shared/sql.js";
 import { request, message } from "./api.js";

@@ -1,5 +1,5 @@
 import { isDatabaseUser, isDatabaseRole, roleName } from "./access.js";
-import type { DatabaseGraph } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { relationKey } from "./catalog.js";
 export interface SchemaDifference {
   key: string;

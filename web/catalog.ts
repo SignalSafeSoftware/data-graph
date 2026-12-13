@@ -1,4 +1,5 @@
-import type { DatabaseGraph, CatalogObject } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
+import type { CatalogObject } from "../shared/contracts/catalog.js";
 import type { Selection } from "./selection.js";
 export const OBJECT_LABELS: Record<CatalogObject["kind"], string> = {
   sequence: "Sequences",

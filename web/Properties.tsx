@@ -6,7 +6,8 @@ import { AccessProperties } from "./AccessProperties.js";
 import { displayTablePath } from "./grouping.js";
 import type { Grouping } from "./grouping.js";
 import { InspectorFrame } from "./InspectorFrame.js";
-import type { DatabaseGraph, Table } from "../shared/contracts.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
+import type { Table } from "../shared/contracts/catalog.js";
 import type { Selection } from "./selection.js";
 export function DatabaseProperties({
   grouping,

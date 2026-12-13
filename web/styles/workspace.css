@@ -1,0 +1,219 @@
+:root {
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+button:focus-visible,
+[role="treeitem"]:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+.loading-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+}
+.database-editor {
+  padding: 0 0.75rem;
+  min-height: 100dvh;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  --editor-column-gap: 0.75rem;
+}
+.database-editor > .content-editor-toolbar {
+  padding: 0.5rem 0;
+  gap: 0.5rem;
+}
+.content-editor-shell .database-columns {
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr) minmax(
+      260px,
+      310px
+    );
+  gap: 0.75rem;
+  align-items: stretch;
+}
+.content-editor-shell .database-columns[data-left-collapsed="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 310px);
+}
+.content-editor-shell .database-columns[data-right-collapsed="true"] {
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+}
+.content-editor-shell
+  .database-columns[data-left-collapsed="true"][data-right-collapsed="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.database-columns > .database-center {
+  display: flex;
+  flex-direction: column;
+  min-height: 18rem;
+  overflow: hidden;
+}
+.database-center > .editor-workspace-tabs {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.database-center > .editor-tab-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.database-center > .database-canvas-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.database-outline > .editor-panel {
+  flex: 1 !important;
+}
+.database-search {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.content-editor-shell .database-tree {
+  max-block-size: none;
+  overflow: visible;
+  font-size: 0.8rem;
+}
+.content-editor-shell .database-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+  padding-block: 0.2rem;
+  padding-inline-end: 0.5rem;
+  min-width: 0;
+}
+.database-tree-row:not(.selected):hover {
+  background: var(--bs-tertiary-bg);
+}
+.database-tree-row > .bi {
+  color: var(--bs-secondary-color);
+  flex-shrink: 0;
+  font-size: 0.85rem;
+}
+.tree-disclosure {
+  width: 20px;
+  min-width: 20px;
+  height: 24px;
+  padding: 2px !important;
+  display: inline-grid;
+  place-items: center;
+}
+.tree-label {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.database-tree-row small {
+  max-width: 80px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--bs-secondary-color);
+  font-size: 0.65rem;
+}
+.database-tree-row[aria-level="1"] {
+  font-weight: 700;
+}
+.database-tree-row[aria-level="2"] {
+  font-weight: 600;
+}
+
+.property-field {
+  font-size: 0.8rem;
+}
+.property-field > span {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.property-field > input {
+  min-width: 0;
+}
+.relationship-list {
+  padding: var(--editor-panel-padding);
+}
+.relationship-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--bs-border-color);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.relationship-item:first-child {
+  padding-top: 0;
+}
+.relationship-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.relationship-item code {
+  font-size: 0.7rem;
+  white-space: normal;
+  color: var(--bs-secondary-color);
+}
+.relationship-item small {
+  font-size: 0.65rem;
+  color: var(--bs-secondary-color);
+}
+.database-canvas {
+  flex: 1;
+  min-height: 250px;
+  position: relative;
+  background: var(--bs-secondary-bg);
+}
+.database-canvas > .react-flow {
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.database-canvas .react-flow__controls {
+  box-shadow: var(--bs-box-shadow-sm);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
+}
+.database-canvas .react-flow__controls-button {
+  padding: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-bottom: 1px solid var(--bs-border-color);
+  border-radius: 0;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+.database-canvas .react-flow__controls-button svg {
+  width: 12px;
+  height: 12px;
+}
+.database-canvas .react-flow__minimap {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  box-shadow: var(--bs-box-shadow-sm);
+}
+.database-canvas .react-flow__minimap-svg {
+  background: var(--bs-body-bg);
+}

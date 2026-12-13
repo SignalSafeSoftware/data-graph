@@ -5,7 +5,8 @@ import {
 } from "./groupColors.js";
 import { z } from "zod";
 import { compareGraphKeys } from "./graphOrdering.js";
-import type { Connection, Table } from "../shared/contracts.js";
+import type { Connection } from "../shared/contracts/connection.js";
+import type { Table } from "../shared/contracts/catalog.js";
 
 const ruleSchema = z.strictObject({
   prefix: z.string().trim().min(1).max(128),

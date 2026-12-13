@@ -1,0 +1,178 @@
+.database-picker-page {
+  max-width: none;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+.database-picker-header {
+  padding: 1rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.database-picker-body {
+  padding: 1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.database-selection .database-name-link {
+  color: var(--bs-link-color);
+  text-decoration: underline;
+}
+.database-selection .database-name-link[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.column-settings-table .column-name-text {
+  display: inline-block;
+}
+
+.column-settings-table .column-visibility-cell {
+  padding-inline: 0.125em;
+}
+
+.schema-table-view [col-id="keys"] {
+  padding-inline: 0.125em;
+}
+.data-cell-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.data-cell-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signalsafe-data-table .data-cell-preview-button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0 0.125rem;
+  line-height: 1;
+  min-width: 1.35em;
+  width: 1.35em;
+  min-height: 0;
+  height: 1.35em;
+  box-shadow: none;
+}
+.data-value-preview .modal-dialog {
+  max-width: min(52rem, 90vw);
+}
+.data-value-preview pre {
+  max-height: 65dvh;
+  overflow: auto;
+  margin: 0;
+  white-space: pre;
+}
+
+.signalsafe-data-table
+  .ag-cell
+  .data-cell-preview
+  .data-cell-preview-button:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.signalsafe-data-table
+  .data-cell-preview
+  .data-cell-preview-button:focus-visible {
+  color: var(--bs-primary);
+}
+
+.database-center > .database-table-panel {
+  overflow: hidden;
+}
+.data-table-view .data-table-toolbar,
+.data-table-view .data-table-pagination,
+.schema-table-view .data-table-toolbar,
+.schema-table-view .data-table-pagination {
+  flex: none;
+}
+.column-settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.inspector-items-panel .accordion {
+  --bs-accordion-btn-padding-y: 0.375rem;
+  --bs-accordion-btn-padding-x: 0.625rem;
+  --bs-accordion-body-padding-y: 0.5rem;
+  --bs-accordion-body-padding-x: 0.625rem;
+}
+.content-editor-shell
+  .inspector-items-panel
+  .accordion-body.editor-panel-fields {
+  padding: 0.5rem 0.625rem;
+}
+
+@container (min-width:65.001rem) {
+  .content-editor-shell.database-editor
+    .database-columns
+    > .database-editor-inspector {
+    block-size: 100%;
+    max-block-size: none;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  .content-editor-shell.database-editor
+    .database-columns
+    > .database-editor-inspector
+    > .inspector-items-panel[open] {
+    flex: 1;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+  .content-editor-shell.database-editor
+    .database-columns
+    > .database-editor-inspector
+    > .inspector-items-panel
+    > .editor-panel-content {
+    flex: 1;
+    min-block-size: 0;
+    max-block-size: none;
+  }
+}
+
+.focused-diagram-dialog .modal-content {
+  height: min(90dvh, 60rem);
+}
+.focused-diagram-dialog .modal-body {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+.focused-diagram-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+.focused-diagram-view > .signalsafe-data-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.focused-diagram-view .data-table-grid {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.focused-diagram-view .data-table-toolbar,
+.focused-diagram-view .data-table-pagination {
+  flex: none;
+}
+.saved-focused-diagrams {
+  flex: none;
+  max-height: 10rem;
+  overflow: auto;
+}

@@ -2,16 +2,14 @@ import { QueryClient } from "@tanstack/react-query";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
-import {
-  connectionSchema,
-  graphSchema,
-  sessionSchema,
-} from "../shared/contracts.js";
+import { connectionSchema } from "../shared/contracts/connection.js";
+import { graphSchema } from "../shared/contracts/graph.js";
+import { sessionSchema } from "../shared/contracts/http.js";
 import type {
   Connection,
-  DatabaseGraph,
   Login as LoginInput,
-} from "../shared/contracts.js";
+} from "../shared/contracts/connection.js";
+import type { DatabaseGraph } from "../shared/contracts/graph.js";
 import { message, onConnectionLost, request } from "./api.js";
 import { Login } from "./Login.js";
 import { DatabaseDialog } from "./DatabaseDialog.js";

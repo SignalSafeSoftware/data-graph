@@ -3,11 +3,13 @@ import type { CSSProperties } from "react";
 import { memo } from "react";
 import { Handle, Position } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
-import type { TableNode } from "./graph.js";
-import { columnHandle } from "./graph.js";
+import type { TableNode } from "./relationCanvasTypes.js";
+import { TABLE_WIDTH, ROW_HEIGHT, columnHandle } from "./tableGeometry.js";
 import { SchemaIcon } from "./SchemaIcon.js";
 import type { SchemaIconKind } from "./SchemaIcon.js";
 interface TableColorStyle extends CSSProperties {
+  "--table-width": string;
+  "--table-row-height": string;
   "--bs-body-bg"?: string;
   "--bs-body-color"?: string;
   "--bs-secondary-color"?: string;
@@ -19,6 +21,8 @@ export const TableCard = memo(function TableCard({
   const { table } = data;
   const icon = tableIcon(table.kind);
   const colors: TableColorStyle = {
+    "--table-width": `${TABLE_WIDTH}px`,
+    "--table-row-height": `${ROW_HEIGHT}px`,
     ...(data.groupColors?.background
       ? { "--bs-body-bg": data.groupColors.background }
       : {}),
