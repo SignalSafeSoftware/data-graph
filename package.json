@@ -14,7 +14,7 @@
     "start": "node dist/server/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --import tsx --test --test-concurrency=2 tests/*.test.ts",
+    "test": "node --import tsx --test --test-concurrency=2 tests/*.test.ts tests/*.test.mjs",
     "test:coverage": "c8 --experimental-monocart npm test",
     "test:integration": "node --import tsx --test tests/postgres.integration.ts",
     "test:browser": "node scripts/browser-test.mjs",
@@ -24,7 +24,9 @@
     "test:docker": "node scripts/docker-test.mjs",
     "test:integration:mysql": "node --import tsx --test tests/mysql.integration.ts",
     "test:adapters": "node scripts/adapter-test.mjs",
-    "test:adapters:coverage": "c8 --experimental-monocart --clean=false --100 npm run test:adapters"
+    "test:adapters:coverage": "c8 --experimental-monocart --clean=false npm run test:adapters",
+    "test:docker:coverage": "c8 --experimental-monocart --clean=false npm run test:docker",
+    "test:coverage:check": "c8 report --experimental-monocart --100 --per-file"
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.4",

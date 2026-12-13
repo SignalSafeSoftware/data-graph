@@ -3,6 +3,22 @@ import react from "@vitejs/plugin-react";
 import { list } from "postcss";
 import type { AtRule } from "postcss";
 
+// These installed transitive tools are not part of the graph explorer's browser API.
+// Keep their currently affected code outside the shipped module graph.
+export const browserDependencyBoundary = {
+  name: "graph-browser-dependency-boundary",
+  moduleParsed({ id }: { id: string }) {
+    if (
+      /[\\/]node_modules[\\/](?:diff|flat|picomatch|uri-js)(?:[\\/]|$)/u.test(
+        id,
+      )
+    )
+      throw new Error(
+        "Unexpected dependency in the browser module graph: " + id,
+      );
+  },
+};
+
 function isGoogleFontsImport(params: string): boolean {
   const [token] = list.space(params);
   if (!token) return false;
@@ -31,7 +47,7 @@ function isGoogleFontsImport(params: string): boolean {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), browserDependencyBoundary],
   resolve: {
     // React Flow also supports React 18; this React 19 host uses its built-in runtime.
     alias: [
