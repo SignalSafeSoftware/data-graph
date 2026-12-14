@@ -1015,10 +1015,12 @@ class CompleteOverallCoverage(RepositoryFixture):
                     self.collect(rows)
 
     def test_branch_and_absent_or_invalid_native_inventory_never_supply_proof(self):
+        rows = self.responses(False)
         with self.assertRaises(verifier.VerificationError):
-            self.collect(self.responses(False), pr=False)
+            self.collect(rows, pr=False)
+        rows = self.responses()
         with self.assertRaises(verifier.VerificationError):
-            self.collect(self.responses(), inventory=False)
+            self.collect(rows, inventory=False)
         values = verifier.measures_by_key(self.responses()[4])
         for inventory in (
             {},
