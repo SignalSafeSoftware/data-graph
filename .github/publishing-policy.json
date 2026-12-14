@@ -8,14 +8,10 @@
     "workflows": [],
     "publishers": [],
     "completionJobs": {
-      "verify.yml": [
-        "verify"
-      ]
+      "verify.yml": ["verify"]
     },
     "nonPublishingOidcJobs": {
-      "verify.yml": [
-        "sonarcloud"
-      ]
+      "verify.yml": ["sonarcloud"]
     }
   }
 }
