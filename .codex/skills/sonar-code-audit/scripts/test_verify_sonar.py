@@ -139,7 +139,7 @@ class Decisions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "report-task.txt"
             path.write_text(
-                "serverUrl=https://sonarcloud.io\nprojectKey=example\nceTaskId=task-1\ndashboardUrl=https://sonarcloud.io/dashboard?id=example&pullRequest=42\n",
+                "\nserverUrl=https://sonarcloud.io\nprojectKey=example\nceTaskId=task-1\ndashboardUrl=https://sonarcloud.io/dashboard?id=example&pullRequest=42\n",
                 encoding="utf-8",
             )
             self.assertEqual(

@@ -363,7 +363,7 @@ def output_file(root: Path, value: str) -> Iterator[tuple[TextIO, bool]]:
 def require_owned_output(stream: TextIO) -> None:
     try:
         document = json.load(stream)
-    except (ValueError, UnicodeError):
+    except ValueError:
         raise VerificationError(
             "Existing output is not an owned generated report; choose a new path"
         ) from None
@@ -644,14 +644,11 @@ def report_task(
     root: Path | None = None,
 ) -> dict[str, str]:
     checkout = Path.cwd() if root is None else root
-    fields = {
-        key: value
-        for key, value in (
-            line.split("=", 1)
-            for line in read_text(checkout, str(path)).splitlines()
-            if "=" in line
-        )
-    }
+    fields = {}
+    for line in read_text(checkout, str(path)).splitlines():
+        if "=" in line:
+            key, value = line.split("=", 1)
+            fields[key] = value
     if fields.get("serverUrl", "").rstrip("/") != HOST or fields.get("projectKey") != project:
         raise VerificationError("Scanner task server/project mismatch")
     task = fields.get("ceTaskId", "")
