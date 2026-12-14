@@ -1,0 +1,14 @@
+{
+  "reports": [
+    "coverage/lcov.info",
+    "artifacts/tls-coverage/cobertura.xml",
+    "coverage/sonar-policy.xml"
+  ],
+  "nonExecutable": {
+    "server/database/adapter.ts": "Declaration-only MetadataAdapter interface and type-only imports; TypeScript emits no executable implementation.",
+    "server/database/client.ts": "Declaration-only DatabaseClient driver contract; all interface members are erased by TypeScript.",
+    "server/http/context.ts": "Declaration-only RouteContext interface and type-only imports; it defines no HTTP behavior or runtime values.",
+    "web/canvasTypes.ts": "Declaration-only GroupOrientation type and GroupBounds interface; neither creates executable application behavior.",
+    "web/relationCanvasTypes.ts": "Declaration-only TableNode and Relationship type aliases with type-only imports; all declarations are erased."
+  }
+}
