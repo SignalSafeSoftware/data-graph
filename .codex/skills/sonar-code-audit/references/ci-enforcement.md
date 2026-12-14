@@ -15,7 +15,7 @@ Run the shared checker suite with branch coverage, requiring 100%, before the So
 
 ```sh
 python3 -m venv "$RUNNER_TEMP/sonar-policy"
-"$RUNNER_TEMP/sonar-policy/bin/python" -m pip install --require-hashes -r .codex/skills/sonar-code-audit/requirements.txt
+"$RUNNER_TEMP/sonar-policy/bin/python" -m pip install --only-binary :all: --require-hashes -r .codex/skills/sonar-code-audit/requirements.txt
 "$RUNNER_TEMP/sonar-policy/bin/python" -m coverage run --rcfile=/dev/null --branch --source=.codex/skills/sonar-code-audit/scripts --omit='*/test_verify_sonar.py' -m unittest discover -s .codex/skills/sonar-code-audit/scripts -p test_verify_sonar.py
 "$RUNNER_TEMP/sonar-policy/bin/python" -m coverage report --rcfile=/dev/null --fail-under=100
 "$RUNNER_TEMP/sonar-policy/bin/python" -m coverage xml --rcfile=/dev/null -o coverage/sonar-policy.xml
@@ -32,6 +32,23 @@ python3 .codex/skills/sonar-code-audit/scripts/verify_sonar.py --project PROJECT
 For a PR replace `--branch` with `--pull-request "$PR_NUMBER"`; get the default branch from the trusted GitHub repository event metadata. Keep tokens in environment secrets. Upload `sonar-verification.json` and coverage reports even on failure. No missing token, skipped scan, fork eligibility guard or unknown provider result may turn the package's required completion check green. Do not create a privileged workflow to execute untrusted fork code.
 
 The verifier reads the scanner task/exact analysis gate, before/after provider revision metadata, all active code pages including Accepted, raw coverage counters, explicit hotspot review status and overall/new SCA counts. It also paginates the unfiltered detailed dependency-risk inventory, rejecting Open, Confirmed and Accepted risks even when summary metrics are zero. Safe and Fixed records remain in the report for review. Unknown statuses, unavailable endpoints, malformed pages and incomplete pagination fail verification. Final qualification includes the actual merged Git default revision and fresh provider main analysis.
+
+For PR scope only, when Sonar omits all four new-code coverage counters and
+`new_coverage`, the verifier may report `newCodeCoverageEvidence` with basis
+`complete-overall-coverage` and state `covered-by-complete-overall-evidence`.
+It requires explicit integral overall line/condition counters, a positive line
+denominator, both uncovered counts zero, overall coverage exactly 100, and the
+current successful nonempty native inventory produced internally by
+`coverage_inventory`. Sonar's [coverage metric definitions](https://docs.sonarsource.com/sonarqube-cloud/managing-your-projects/metric-definitions.md#coverage)
+define new-code coverage over new or updated code within the overall covered
+scope: zero overall misses therefore proves that subset covered. This does not
+establish a new-code denominator or percentage, nor make new code not applicable.
+Raw `measures` stays unchanged; the separate record leaves those values unknown.
+Any present new coverage record keeps the existing numeric validation path;
+malformed present records, partial evidence, branch omissions, incomplete native
+ownership or incomplete overall evidence fail. Exact task/analysis, scope/revision
+and before/after stability checks and all issue, hotspot, SCA and gate checks
+remain required. No CLI flag or external witness can enable this proof.
 
 The detailed inventory uses the vendor's [SCA API](https://api-docs.sonarsource.com/sonarqube-cloud/default/public-dependencyservice-v1-4), `https://api.sonarcloud.io/sca/issues-releases`, with explicit project and branch/PR keys. This endpoint is documented as unstable; schema changes must fail closed and be reconciled against vendor documentation and observed responses. Never send credentials to a documentation site's mock server. Read every status and severity without production-only filters; the summary metric does not document whether Accepted records are included.
 
@@ -75,3 +92,13 @@ The separate SCA host requires authentication even for public projects. Detailed
 risks use the authorized reader when configured, otherwise the existing analysis
 credential; anonymous metric access never substitutes for this inventory. Both
 hosts are fixed vendor destinations and authenticated redirects are rejected.
+
+## Publication-policy integration
+
+OIDC source and trusted-publisher inventory checks supplement these requirements.
+Read [publishing enforcement](publishing-enforcement.md) when changing publication
+workflows or expected/observed publisher contracts. Keep every shared executable
+checker in the same native branch100 report and Sonar production inventory; run
+all `test_verify_*.py` harnesses and classify those harnesses as tests. The full
+registry freshness gate is required on publication paths; configuration-only
+validation cannot establish a current registry inventory.
