@@ -185,6 +185,9 @@ test("layout controls keep grouping, schemas, focus and exports consistent", asy
   );
   assert.ok(closeFocused);
   await click(closeFocused);
+  assert.equal(focused.classList.contains("show"), false);
+  // Asset imports omit CSS in JSDOM, so deliver the browser's exit-transition event.
+  await act(async () => fireEvent.transitionEnd(focused));
   await waitFor(() => assert.equal(focused.isConnected, false));
   await click(screen.getByRole("button", { name: "Layout" }));
   await click(screen.getByText("Focused diagrams", { exact: true }));
