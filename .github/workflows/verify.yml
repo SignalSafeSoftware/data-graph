@@ -105,48 +105,6 @@ jobs:
         with:
           project-key: SignalSafeSoftware_data-graph
           export-env: false
-      - name: Compare public-project metric read access
-        env:
-          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
-        run: |
-          python3 - <<'PYTHON'
-          import json
-          import os
-          import urllib.error
-          import urllib.parse
-          import urllib.request
-          from pathlib import Path
-          class RejectRedirects(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, request, fp, code, message, headers, url):
-                  return None
-          opener = urllib.request.build_opener(RejectRedirects())
-          project = 'SignalSafeSoftware_data-graph'
-          endpoints = {
-              'identity': ('components/show', {'component': project}),
-              'coverage': ('measures/component', {'component': project, 'metricKeys': 'coverage,lines_to_cover,uncovered_lines,conditions_to_cover,uncovered_conditions'}),
-          }
-          results = {}
-          for identity, token in [('oidc', os.environ['SONAR_TOKEN']), ('anonymous', None)]:
-              results[identity] = {}
-              for label, (endpoint, params) in endpoints.items():
-                  request = urllib.request.Request('https://sonarcloud.io/api/' + endpoint + '?' + urllib.parse.urlencode(params))
-                  if token:
-                      request.add_header('Authorization', 'Bearer ' + token)
-                  try:
-                      with opener.open(request, timeout=30) as response:
-                          data = json.load(response)
-                          component = data.get('component', {})
-                          record = {'status': response.status, 'key': component.get('key'), 'visibility': component.get('visibility')}
-                          if label == 'coverage':
-                              record['measures'] = component.get('measures')
-                  except urllib.error.HTTPError as error:
-                      record = {'status': error.code}
-                  except (OSError, ValueError):
-                      record = {'status': 'unavailable'}
-                  results[identity][label] = record
-          Path('public-sonar-access.json').write_text(json.dumps(results, indent=2), encoding='utf-8')
-          print(json.dumps(results))
-          PYTHON
       - name: Analyze code and coverage
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
         env:
@@ -173,7 +131,6 @@ jobs:
           name: database-graph-sonar-verification
           path: |
             sonar-verification.json
-            public-sonar-access.json
             coverage/
             artifacts/tls-coverage/
           if-no-files-found: error

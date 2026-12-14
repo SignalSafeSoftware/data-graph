@@ -93,11 +93,11 @@ export async function runTlsTests(overrides = {}) {
     );
     if (programs.length !== 1)
       throw new Error("TLS coverage must contain exactly one owned script");
-    for (const file of ["cobertura.xml", "sonarqube.xml"])
-      await copyFile(
-        join(reports, programs[0].name, file),
-        join(reports, file),
-      );
+    await Promise.all(
+      ["cobertura.xml", "sonarqube.xml"].map((file) =>
+        copyFile(join(reports, programs[0].name, file), join(reports, file)),
+      ),
+    );
     await writeFile(
       join(reports, "verification.json"),
       JSON.stringify({
