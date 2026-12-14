@@ -5,3 +5,7 @@ artifacts/
 .env.*
 coverage/
 .scannerwork/
+__pycache__/
+.coverage
+sonar-verification.json
+public-sonar-access.json

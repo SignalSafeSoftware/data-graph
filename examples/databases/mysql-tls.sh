@@ -13,9 +13,7 @@ publish_ca() {
 }
 
 # Reuse the project-scoped CA so restarting the demo preserves server identity.
-if [[ -s "$private_directory/ca.pem" &&
-      -s "$private_directory/server-cert.pem" &&
-      -s "$private_directory/server-key.pem" ]]; then
+if [[ -s "$private_directory/ca.pem" && -s "$private_directory/server-cert.pem" && -s "$private_directory/server-key.pem" ]]; then
   openssl verify -CAfile "$private_directory/ca.pem" "$private_directory/server-cert.pem"
   openssl x509 -in "$private_directory/server-cert.pem" -checkhost mysql -noout
   publish_ca
