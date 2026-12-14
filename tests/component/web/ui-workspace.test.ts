@@ -187,6 +187,14 @@ test("workspace breadcrumbs follow catalog and permission selections and return 
 });
 
 test("choosing relationships reveals collapsed groups and expands focused diagrams across schemas", async (context) => {
+  // Exercise real persistence without letting viewport animation restart its debounce.
+  const schedule = globalThis.setTimeout;
+  context.mock.method(
+    globalThis,
+    "setTimeout",
+    (...[callback, delay, ...args]: Parameters<typeof setTimeout>) =>
+      schedule(callback, delay === 750 ? 0 : delay, ...args),
+  );
   const graph = richGraph();
   const state = workspaceState();
   state.grouping = {
