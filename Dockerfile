@@ -5,7 +5,9 @@ COPY package.json package-lock.json ./
 COPY vendor ./vendor
 RUN npm ci --ignore-scripts
 COPY . .
-RUN npm run typecheck && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+RUN npm run typecheck && npm run build \
+    && npm prune --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund \
+    && test ! -d node_modules/typescript && test ! -d node_modules/@typescript
 
 FROM node:26-alpine AS runtime
 ENV NODE_ENV=production PORT=8080

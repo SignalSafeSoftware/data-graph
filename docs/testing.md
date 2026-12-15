@@ -18,6 +18,8 @@ npm run test:coverage:check
 
 `test:docker` builds the production image, creates an isolated Docker network and a memory-limited PostgreSQL 16 container with a temporary filesystem, runs real integration tests, launches the production app container, and runs browser tests. Its containers and network are removed in `finally`; it never uses demo or application databases. It leaves the built image and verification reports/screenshots in `artifacts/`.
 
+The build stage installs the complete frozen dependency graph before type checking and bundling. Its post-build production prune omits development and optional dependencies. This keeps optional compiler peers out of the runtime image; the build fails if TypeScript or its native compiler packages remain. Bundled browser assets retain the full build inputs. The remaining omitted optional packages are editor-menu modules outside the server imports and the Cloudflare-only PostgreSQL transport; this image uses Node's normal TCP/TLS transport. Both architecture scans retain their complete vulnerability reports and existing blocking policy.
+
 For an already-running disposable database, set `DATABASE_GRAPH_TEST_URL` and run `npm run test:integration`. The database name must be exactly `database_graph_test`; the test creates and drops its own fixture schemas and roles. Do not run it against valuable data. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` optionally selects an installed Chromium for local browser testing.
 
 For local development, run `npm run dev:server` and `npm run dev` in separate terminals. Vite forwards `/api` to port 8080.
