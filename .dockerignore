@@ -7,3 +7,4 @@ artifacts
 examples
 coverage
 .scannerwork
+.coverage-v8

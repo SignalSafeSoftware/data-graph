@@ -9,3 +9,4 @@ __pycache__/
 .coverage
 sonar-verification.json
 public-sonar-access.json
+.coverage-v8/

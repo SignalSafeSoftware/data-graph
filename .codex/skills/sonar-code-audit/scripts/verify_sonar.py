@@ -190,10 +190,16 @@ def new_code_coverage_evidence(
     values: dict[str, str],
     scope: dict[str, str] | None,
     native_inventory: dict[str, Any] | None,
+    verified_nondefault_branch: str | None = None,
 ) -> dict[str, str | int] | None:
     if (
         scope is None
-        or "pullRequest" not in scope
+        or not (
+            (set(scope) == {"pullRequest"} and bool(scope["pullRequest"]))
+            or (
+                bool(verified_nondefault_branch) and scope == {"branch": verified_nondefault_branch}
+            )
+        )
         or any(key in values for key in NEW_COVERAGE)
         or native_inventory is None
     ):
@@ -230,9 +236,13 @@ def policy_failures(
     *,
     scope: dict[str, str] | None = None,
     native_inventory: dict[str, Any] | None = None,
+    verified_nondefault_branch: str | None = None,
 ) -> list[str]:
     failures = coverage_failures(values, "")
-    if new_code_coverage_evidence(values, scope, native_inventory) is None:
+    if (
+        new_code_coverage_evidence(values, scope, native_inventory, verified_nondefault_branch)
+        is None
+    ):
         failures.extend(coverage_failures(values, "new_"))
     failures.extend(risk_failures(values, conditions))
     failures.extend(hotspot_failures(values, ""))
@@ -783,6 +793,20 @@ def revision_evidence(
     return matches[0]
 
 
+def nondefault_branch_scope(
+    scope: dict[str, str], default_branch: str | None, evidence: dict[str, Any]
+) -> str | None:
+    return (
+        scope["branch"]
+        if set(scope) == {"branch"}
+        and bool(scope["branch"])
+        and bool(default_branch)
+        and scope["branch"] != default_branch
+        and evidence.get("isMain") is False
+        else None
+    )
+
+
 def collect(
     client: Client,
     project: str,
@@ -797,6 +821,8 @@ def collect(
     before = revision_evidence(provider, project, scope, revision)
     if scope.get("branch") == default_branch and before.get("isMain") is not True:
         raise VerificationError("Git default branch is not the Sonar main branch")
+    # Derive this only after exact provider revision validation, never from a CLI flag.
+    verified_nondefault_branch = nondefault_branch_scope(scope, default_branch, before)
     task = client.read("ce/task", {"id": task_id}).get("task")
     if (
         not isinstance(task, dict)
@@ -820,7 +846,12 @@ def collect(
     )
     values = measures_by_key(measures)
     failures = policy_failures(
-        values, issues, gate["conditions"], scope=scope, native_inventory=native_inventory
+        values,
+        issues,
+        gate["conditions"],
+        scope=scope,
+        native_inventory=native_inventory,
+        verified_nondefault_branch=verified_nondefault_branch,
     )
     # Public metrics permit anonymous reads; the separate SCA service requires authentication.
     risk_reader = client if provider.token is None else provider
@@ -856,7 +887,9 @@ def collect(
         },
         "queriedAt": datetime.datetime.now(datetime.UTC).isoformat(),
     }
-    evidence = new_code_coverage_evidence(values, scope, native_inventory)
+    evidence = new_code_coverage_evidence(
+        values, scope, native_inventory, verified_nondefault_branch
+    )
     if evidence is not None:
         result["newCodeCoverageEvidence"] = evidence
     return result

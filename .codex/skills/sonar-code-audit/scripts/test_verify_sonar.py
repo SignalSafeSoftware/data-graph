@@ -921,16 +921,22 @@ class CompleteOverallCoverage(RepositoryFixture):
         ]
         return rows
 
-    def collect(self, rows, pr=True, inventory=True):
+    def branch_responses(self, branch="feature/coverage"):
+        rows = self.responses(False)
+        for index in (0, -1):
+            rows[index]["branches"][0].update({"name": branch, "isMain": False})
+        return rows
+
+    def collect(self, rows, pr=True, inventory=True, branch="main", default_branch="main"):
         client = verifier.Client("unit-test")
         with patch.object(client, "read", side_effect=rows):
             return verifier.collect(
                 client,
                 "example",
-                {"pullRequest": "42"} if pr else {"branch": "main"},
+                {"pullRequest": "42"} if pr else {"branch": branch},
                 "task-1",
                 self.revision,
-                "main",
+                default_branch,
                 native_inventory=self.inventory if inventory else None,
             )
 
@@ -962,6 +968,71 @@ class CompleteOverallCoverage(RepositoryFixture):
         numeric = self.collect(self.provider.responses(True))
         self.assertEqual(numeric["failures"], [])
         self.assertNotIn("newCodeCoverageEvidence", numeric)
+
+    def test_verified_nondefault_branch_preserves_raw_unknowns(self):
+        result = self.collect(self.branch_responses(), pr=False, branch="feature/coverage")
+        self.assertEqual(result["failures"], [])
+        self.assertEqual(result["scope"], {"branch": "feature/coverage"})
+        self.assertEqual(result["revisionEvidence"]["commit"]["sha"], self.revision)
+        self.assertEqual(result["newCodeCoverageEvidence"]["rawNewDenominators"], "unknown")
+        self.assertEqual(result["newCodeCoverageEvidence"]["rawNewCoveragePercentage"], "unknown")
+        self.assertTrue(set(verifier.NEW_COVERAGE).isdisjoint(result["measures"]))
+
+    def test_nondefault_proof_requires_trusted_default_and_explicit_provider_nonmain(self):
+        for default in (None, "", "feature/coverage"):
+            rows = self.branch_responses()
+            with self.subTest(default=default), self.assertRaises(verifier.VerificationError):
+                self.collect(
+                    rows,
+                    pr=False,
+                    branch="feature/coverage",
+                    default_branch=default,
+                )
+        for main in (None, True, 0, "false"):
+            rows = self.branch_responses()
+            for index in (0, -1):
+                rows[index]["branches"][0]["isMain"] = main
+            with self.subTest(main=main), self.assertRaises(verifier.VerificationError):
+                self.collect(rows, pr=False, branch="feature/coverage")
+        values = verifier.measures_by_key(self.responses()[4])
+        for scope, witness in (
+            (None, "feature/coverage"),
+            ({}, "feature/coverage"),
+            ({"pullRequest": ""}, None),
+            ({"branch": "feature/coverage"}, None),
+            ({"branch": "feature/coverage"}, "other"),
+            ({"branch": ""}, ""),
+            ({"branch": "feature/coverage", "pullRequest": "42"}, "feature/coverage"),
+        ):
+            with self.subTest(scope=scope, witness=witness):
+                self.assertIsNone(
+                    verifier.new_code_coverage_evidence(values, scope, self.inventory, witness)
+                )
+
+    def test_nondefault_proof_keeps_partial_metrics_native_and_identity_checks(self):
+        for key in verifier.NEW_COVERAGE:
+            rows = self.branch_responses()
+            rows[4]["component"]["measures"].append({"metric": key, "value": complete()[key]})
+            with self.subTest(key=key), self.assertRaises(verifier.VerificationError):
+                self.collect(rows, pr=False, branch="feature/coverage")
+        rows = self.branch_responses()
+        with self.assertRaises(verifier.VerificationError):
+            self.collect(rows, pr=False, branch="feature/coverage", inventory=False)
+        for index in (0, -1):
+            rows = self.branch_responses()
+            rows[index]["branches"][0]["commit"] = {"sha": "b" * 40}
+            with self.subTest(index=index), self.assertRaises(verifier.VerificationError):
+                self.collect(rows, pr=False, branch="feature/coverage")
+        rows = self.branch_responses()
+        rows[-1]["branches"][0]["analysisDate"] = "changed"
+        with self.assertRaisesRegex(verifier.VerificationError, "scope changed"):
+            self.collect(rows, pr=False, branch="feature/coverage")
+        rows = self.branch_responses()
+        rows[-2] = dependency_page([{"key": "accepted-risk", "status": "ACCEPT"}])
+        self.assertEqual(
+            self.collect(rows, pr=False, branch="feature/coverage")["failures"],
+            ["1 Open/Confirmed/Accepted dependency risks"],
+        )
 
     def test_duplicate_raw_overall_measures_fail_regardless_of_value_order(self):
         for key in (*verifier.COVERAGE, "coverage"):
@@ -1155,6 +1226,47 @@ class CompleteOverallCoverage(RepositoryFixture):
                 result = json.loads((self.root / "overall.json").read_text())
                 self.assertEqual(result["state"], "unknown-or-invalid")
                 self.assertNotIn("newCodeCoverageEvidence", result)
+        finally:
+            os.chdir(previous)
+
+    def test_branch_cli_uses_scanner_scope_and_current_native_inventory(self):
+        self.write(
+            ".scannerwork/report-task.txt",
+            "serverUrl=https://sonarcloud.io\nprojectKey=example\nceTaskId=task-1\ndashboardUrl=https://sonarcloud.io/dashboard?id=example&branch=feature%2Fcoverage\n",
+        )
+        client = verifier.Client("unit-test")
+        arguments = [
+            "verify_sonar.py",
+            "--project",
+            "example",
+            "--branch",
+            "feature/coverage",
+            "--revision",
+            self.revision,
+            "--default-branch",
+            "main",
+            "--output",
+            "branch-overall.json",
+        ]
+        previous = Path.cwd()
+        try:
+            os.chdir(self.root)
+            with (
+                patch.object(sys, "argv", arguments),
+                patch.object(verifier, "credential_clients", return_value=(client, client)),
+                patch.object(client, "read", side_effect=self.branch_responses()),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(verifier.main(), 0)
+                result = json.loads((self.root / "branch-overall.json").read_text())
+                self.assertEqual(result["coverageInventory"], self.inventory)
+                self.assertEqual(result["scope"], {"branch": "feature/coverage"})
+                self.assertEqual(result["revisionEvidence"]["commit"]["sha"], self.revision)
+                self.assertEqual(result["newCodeCoverageEvidence"]["rawNewDenominators"], "unknown")
+                self.assertEqual(
+                    result["newCodeCoverageEvidence"]["rawNewCoveragePercentage"], "unknown"
+                )
+                self.assertTrue(set(verifier.NEW_COVERAGE).isdisjoint(result["measures"]))
         finally:
             os.chdir(previous)
 

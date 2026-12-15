@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "package": "@signalsafe/data-table",
+  "version": "0.1.11",
+  "archive": "vendor/signalsafe-data-table-0.1.11-b7da80060327fdbf8eb7d2f837b79d9f620b3305.tgz",
+  "sha256": "4c9869d462e7c05bc323be79e72d777656d0d61a659b0252e828d78593edf155",
+  "sha512Integrity": "sha512-xaB6EpTdrtsAl1TW9P4hzPcX6l41gce/8+bWY23uEJGjYypNVVH7kdK1SiiBz2mZk2rSX/5J0TXUzwppCN8ksA==",
+  "npmShasum": "6096dc3b65271ea763cfc8c3974876f730bbb9d3",
+  "archiveMemberCount": 95,
+  "sourceRepository": "https://github.com/SignalSafeSoftware/data-table",
+  "sourceRevision": "b7da80060327fdbf8eb7d2f837b79d9f620b3305",
+  "sourceCommitUrl": "https://github.com/SignalSafeSoftware/data-table/commit/b7da80060327fdbf8eb7d2f837b79d9f620b3305",
+  "gitTree": "38c8a461e87920722d36d1a94eb52ae2a46e1262",
+  "reviewedPrHead": "da352e181a8420925f55b16a55abfa1558186615",
+  "fullGitTreeEqualsReviewedPr": true,
+  "normalPack": {
+    "deterministic": true,
+    "toolchain": {
+      "node": "v24.22.3",
+      "npm": "11.21.2",
+      "typescript": "7.0.2"
+    },
+    "reproducedAcrossToolchains": [
+      {
+        "node": "v24.16.0",
+        "npm": "11.13.0",
+        "typescript": "7.0.2"
+      },
+      {
+        "node": "v24.22.3",
+        "npm": "11.21.2",
+        "typescript": "7.0.2"
+      }
+    ],
+    "workflow": ".github/workflows/release.yml",
+    "workflowBlob": "60a25de38e6be7d85183ccd353d6230464194949",
+    "workflowExecuted": false,
+    "publicationPerformed": false
+  },
+  "qualifiedDefault": {
+    "qualified": true,
+    "run": 49445272752,
+    "runUrl": "https://github.com/SignalSafeSoftware/data-table/actions/runs/49445272752",
+    "revision": "b7da80060327fdbf8eb7d2f837b79d9f620b3305",
+    "analysisId": "2bc9af9e-09c3-4d39-9788-b9341f61c23c",
+    "scope": {
+      "branch": "codex/data-table-foundation"
+    },
+    "rawMeasures": {
+      "coverage": "100.0",
+      "sca_count_any_issue": "0",
+      "new_coverage": "100.0",
+      "security_hotspots_reviewed": "100.0",
+      "new_uncovered_conditions": "0",
+      "security_hotspots": "0",
+      "new_sca_count_any_issue": "0",
+      "lines_to_cover": "2522",
+      "uncovered_conditions": "0",
+      "new_security_hotspots": "0",
+      "uncovered_lines": "0",
+      "security_hotspots_to_review_status": "0",
+      "new_conditions_to_cover": "760",
+      "new_uncovered_lines": "0",
+      "conditions_to_cover": "1629",
+      "new_security_hotspots_reviewed": "100.0",
+      "new_lines_to_cover": "1597",
+      "new_security_hotspots_to_review_status": "0"
+    },
+    "nativeEligible": 47,
+    "nativeCounters": [
+      {
+        "artifact": 16836392384,
+        "file": "coverage/sonar-policy.xml",
+        "lines": 1278,
+        "branches": 462,
+        "allCovered": true
+      },
+      {
+        "artifact": 16836392384,
+        "file": "coverage/lcov.info",
+        "counters": {
+          "lines": 1061,
+          "functions": 312,
+          "branches": 1166
+        },
+        "allCovered": true
+      }
+    ],
+    "risks": {
+      "SAFE": 2,
+      "FIXED": 14
+    },
+    "checkConclusions": {
+      "success": 7
+    },
+    "qualificationReceiptSha256": "a7317a44209f89ae23698ddc2c978b47931a0804507fa8a01b0378ca4701f98e",
+    "rawSonarReportSha256": "175e2531b30c65be1639f7f016bd5e392ce67976d2e21f2ce29e3422fee1014a",
+    "officialEvidenceArtifacts": [
+      {
+        "id": 16836392384,
+        "name": "data-table-quality-evidence",
+        "sha256": "sha256:36e5cc791786a0b84b5f5a46ae952ea91695fe913f7812bb31cf5b6bdd26e402",
+        "url": "https://github.com/SignalSafeSoftware/data-table/actions/runs/49445272752/artifacts/16836392384"
+      }
+    ]
+  },
+  "preservation": {
+    "historicalSeal": "vendor/sonar-remediation-20261213.json",
+    "historicalSealSha256": "b2e218daea7d71b9a501337eb41d9360f40b1b1722841ea32037327aa705b9b9",
+    "historicalArchivesUnchanged": true,
+    "contentEditorHostPinUnchanged": true
+  },
+  "adoptionContract": "The existing Data Graph file dependency now selects this distinct qualified archive. The npm version remains 0.1.11; source identity is the immutable filename, archive integrity and qualified upstream commit, not a new registry release."
+}

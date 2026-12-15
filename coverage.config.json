@@ -1,5 +1,4 @@
 {
-  "all": true,
   "include": [
     "server/**/*.ts",
     "shared/**/*.ts",
@@ -10,7 +9,5 @@
     "eslint.config.js"
   ],
   "exclude": ["**/*.d.ts"],
-  "extension": [".ts", ".tsx", ".mjs", ".js"],
-  "reporter": ["lcov", "text-summary", "json-summary"],
-  "reports-dir": "coverage"
+  "reporter": ["lcov", "text-summary", "json-summary"]
 }
