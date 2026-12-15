@@ -793,6 +793,20 @@ def revision_evidence(
     return matches[0]
 
 
+def nondefault_branch_scope(
+    scope: dict[str, str], default_branch: str | None, evidence: dict[str, Any]
+) -> str | None:
+    return (
+        scope["branch"]
+        if set(scope) == {"branch"}
+        and bool(scope["branch"])
+        and bool(default_branch)
+        and scope["branch"] != default_branch
+        and evidence.get("isMain") is False
+        else None
+    )
+
+
 def collect(
     client: Client,
     project: str,
@@ -808,15 +822,7 @@ def collect(
     if scope.get("branch") == default_branch and before.get("isMain") is not True:
         raise VerificationError("Git default branch is not the Sonar main branch")
     # Derive this only after exact provider revision validation, never from a CLI flag.
-    verified_nondefault_branch = (
-        scope["branch"]
-        if set(scope) == {"branch"}
-        and bool(scope["branch"])
-        and bool(default_branch)
-        and scope["branch"] != default_branch
-        and before.get("isMain") is False
-        else None
-    )
+    verified_nondefault_branch = nondefault_branch_scope(scope, default_branch, before)
     task = client.read("ce/task", {"id": task_id}).get("task")
     if (
         not isinstance(task, dict)

@@ -980,9 +980,10 @@ class CompleteOverallCoverage(RepositoryFixture):
 
     def test_nondefault_proof_requires_trusted_default_and_explicit_provider_nonmain(self):
         for default in (None, "", "feature/coverage"):
+            rows = self.branch_responses()
             with self.subTest(default=default), self.assertRaises(verifier.VerificationError):
                 self.collect(
-                    self.branch_responses(),
+                    rows,
                     pr=False,
                     branch="feature/coverage",
                     default_branch=default,
@@ -1014,10 +1015,9 @@ class CompleteOverallCoverage(RepositoryFixture):
             rows[4]["component"]["measures"].append({"metric": key, "value": complete()[key]})
             with self.subTest(key=key), self.assertRaises(verifier.VerificationError):
                 self.collect(rows, pr=False, branch="feature/coverage")
+        rows = self.branch_responses()
         with self.assertRaises(verifier.VerificationError):
-            self.collect(
-                self.branch_responses(), pr=False, branch="feature/coverage", inventory=False
-            )
+            self.collect(rows, pr=False, branch="feature/coverage", inventory=False)
         for index in (0, -1):
             rows = self.branch_responses()
             rows[index]["branches"][0]["commit"] = {"sha": "b" * 40}
