@@ -1,6 +1,6 @@
 ---
 name: sonar-code-audit
-description: Audit and remediate SonarCloud, SonarQube and SonarLint findings, dependency risks and coverage gaps; enforce complete inventories and 100% eligible owned-code coverage before package completion or merge. Use for Sonar reviews and package verification required by repository instructions.
+description: Audit and remediate SonarCloud, SonarQube and SonarLint findings, dependency risks and coverage gaps; enforce complete inventories and 100% eligible owned-code coverage before package completion or merge. Enforce OIDC publication and complete, fresh trusted-publisher inventories. Use for Sonar reviews and package verification required by repository instructions.
 metadata: { short-description: Enforce complete Sonar verification }
 ---
 
@@ -22,11 +22,29 @@ A passing quality gate establishes only its configured conditions. It does not e
 
 Build an explicit repository-to-Sonar-project manifest before a multi-package pass. Compare the actual repository inventory with all accessible organization projects, including renamed keys, nested/companion packages and provider-only projects. Resolve unmatched projects rather than assuming a local directory list is exhaustive. Record the actual Git default branch and the provider main branch separately; they must agree for completion. Carry explicit user exclusions through discovery, edits, CI and final reporting. Never mutate an excluded repository/project or silently import a deferred project.
 
+## OIDC publication and publisher inventory
+
+For eligible ecosystem packages, require OIDC-only npm/PyPI publishing and exact
+reviewed package/repository/caller-workflow identities. Keep archived and RuleAtlas
+repositories excluded. Run the shared source-policy verifier in required CI and
+on every publishing path; no token/password fallback or skipped-gate bypass.
+
+Read [publishing enforcement](references/publishing-enforcement.md) for source
+contracts, supported registry access, complete observation and CI integration.
+Ordinary CI checks recorded configuration; publication also requires a complete
+maintainer-reviewed inventory observed within **seven days**. Reject extra,
+obsolete or wildcard grants and fail on incomplete/unknown evidence. A reviewed
+snapshot is not a live registry query, and publication provenance cannot establish
+that unused grants are absent. Preserve the explicitly recorded npm no-environment
+bindings without describing them as environment-restricted; PyPI requires `pypi`.
+
 ## Coverage completion standard
 
 For in-scope package remediation and package completion, require **100% overall and new-code line and condition coverage for all eligible owned authored executable code**, plus the owning runner's applicable statement/function/branch thresholds. This includes runtime modules, scripts, generators, executable configuration, examples and nested packages in every owned language. A runtime-only 100% report or rounded Sonar 100% badge is insufficient: inspect raw uncovered line/condition counts and the eligible-file inventory.
 
 Use meaningful normal, boundary and failure tests at the behavior's owning layer. Repair missing or incorrectly mapped coverage imports and uninstrumented files. Do not add duplicate assertions, synthetic execution without behavior checks, coverage ignores, source/test reclassification or exclusions to reach the target. Preserve tests and existing stronger checks. Generated/declaration-only files and genuinely unsupported non-executable languages may have documented non-eligibility; lack of a report for executable code is a failure, not an exception. Zero eligible new lines means not applicable, not invented 100%; require evidence of that denominator.
+
+If a PR omits all five new coverage measures, complete overall raw coverage plus a validated nonempty native inventory can prove its new code covered; record that separate evidence while leaving its raw new denominators and percentage unknown. Branch omissions and incomplete evidence still fail.
 
 Enforce the standard in the actual local test/coverage commands and required CI after the configured Sonar scan. CI must inspect uncovered counts, active issue inventories including Accepted, hotspot review and overall/new dependency-risk counts at all severities, fail on unknown or incomplete evidence, and verify analyzed identity/scope. A small-change coverage grace, new-code-only gate, high-only advisory filter or instructions without executable CI enforcement cannot satisfy this policy. Preserve independent advisory checks and supported runtime/peer/consumer matrices.
 

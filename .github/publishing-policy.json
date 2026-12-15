@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "SignalSafeSoftware/data-graph",
+  "publishers": [],
+  "workflowPolicy": {
+    "sourceGateJob": "publishing-policy",
+    "inventoryGateJob": "publishing-inventory",
+    "workflows": [],
+    "publishers": [],
+    "completionJobs": {
+      "verify.yml": ["verify"]
+    },
+    "nonPublishingOidcJobs": {
+      "verify.yml": ["sonarcloud"]
+    }
+  }
+}
