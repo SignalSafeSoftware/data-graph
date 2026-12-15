@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
+import { CoverageReport } from "monocart-coverage-reports";
 import {
   generateCoverage,
   requireCompleteCoverage,
@@ -86,7 +87,14 @@ test("direct Monocart collection resets stale reports, accumulates runs and pres
     await assert.rejects(
       () =>
         runCoverage("append", "probe", {
-          spawnSync: () => ({ error: failure }),
+          environment: { RETAINED: "test setting" },
+          spawnSync(command, args, options) {
+            assert.equal(command, process.execPath);
+            assert.deepEqual(args.slice(1), ["run", "probe"]);
+            assert.equal(options.env.RETAINED, "test setting");
+            assert.equal(options.env.NODE_V8_COVERAGE, resolve(".coverage-v8"));
+            return { error: failure };
+          },
         }),
       failure,
     );
@@ -96,11 +104,33 @@ test("direct Monocart collection resets stale reports, accumulates runs and pres
       /test script failed/,
     );
     await assert.rejects(() => generateCoverage(), /No native coverage inputs/);
+    await writeFile(join(root, ".coverage-v8/coverage-stale.json"), "{}");
+    await mkdir(join(root, "coverage"));
+    await writeFile(join(root, "coverage/stale.txt"), "old report");
     await runCoverage("reset", "probe");
+    await assert.rejects(
+      () => readFile(join(root, "coverage/stale.txt")),
+      /ENOENT/,
+    );
+    const generate = mock.method(
+      CoverageReport.prototype,
+      "generate",
+      async () => undefined,
+    );
+    await assert.rejects(
+      () => generateCoverage({ root }),
+      /No coverage report/,
+    );
+    generate.mock.restore();
     const first = await readFile(join(root, "coverage/lcov.info"), "utf8");
     assert.match(first, /source\.mjs/);
     assert.doesNotMatch(first, /excluded\.mjs/);
+    await writeFile(join(root, ".coverage-v8/retained.txt"), "first run");
     await runCoverage("append", "probe", { environment: process.env });
+    assert.equal(
+      await readFile(join(root, ".coverage-v8/retained.txt"), "utf8"),
+      "first run",
+    );
     await runCoverage("check");
     const checked = spawnSync(process.execPath, [cli, "check"], {
       encoding: "utf8",
