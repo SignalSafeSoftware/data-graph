@@ -6,10 +6,10 @@ FROM base AS runtime-files
 RUN mkdir -p /runtime/tmp /runtime/home/node \
     && apk --no-cache --initdb --root /runtime --keys-dir /etc/apk/keys \
         --repositories-file /etc/apk/repositories add --no-scripts \
-        alpine-release alpine-baselayout-data ca-certificates-bundle libstdc++ libatomic \
+        alpine-baselayout-data alpine-release ca-certificates-bundle libatomic libstdc++ \
     && cp /etc/passwd /etc/group /runtime/etc/ \
-    && chmod 1777 /runtime/tmp \
-    && chown node:node /runtime/home/node
+    && chmod 0700 /runtime/tmp \
+    && chown node:node /runtime/home/node /runtime/tmp
 
 FROM base AS build
 WORKDIR /app
