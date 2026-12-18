@@ -39,7 +39,7 @@
     "@fontsource/noto-sans": "5.3.1",
     "@pdf-lib/fontkit": "1.1.1",
     "@signalsafe/content-editor-react": "file:vendor/signalsafe-content-editor-react-0.1.19-sonar-20261213.tgz",
-    "@signalsafe/data-table": "file:vendor/signalsafe-data-table-0.1.11-b7da80060327fdbf8eb7d2f837b79d9f620b3305.tgz",
+    "@signalsafe/data-table": "0.1.12",
     "@signalsafe/tree-spec-editor-core": "0.2.8",
     "@signalsafe/tree-spec-editor-theme-bootstrap": "0.3.21",
     "@tanstack/react-query": "5.108.7",

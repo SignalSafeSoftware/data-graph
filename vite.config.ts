@@ -1,4 +1,5 @@
-import { defineConfig } from "vite";
+import { gridChunks } from "@signalsafe/data-table/gridChunks";
+import { defineConfig, parseSync } from "vite";
 import react from "@vitejs/plugin-react";
 import { list } from "postcss";
 import type { AtRule } from "postcss";
@@ -46,8 +47,63 @@ function isGoogleFontsImport(params: string): boolean {
   }
 }
 
+// Fontkit bundles its static character maps and dictionaries into its sole
+// entry. Give the bundler independent data modules without changing font code.
+export function fontTables() {
+  const tables = new Map<string, string>();
+  return {
+    name: "fontkit-tables",
+    apply: "build" as const,
+    enforce: "pre" as const,
+    transform(source: string, id: string) {
+      if (!id.endsWith("/@pdf-lib/fontkit/dist/fontkit.es.js")) return;
+      let cursor = 0;
+      let result = "";
+      for (const statement of parseSync(id, source).program.body) {
+        if (
+          statement.type !== "VariableDeclaration" ||
+          statement.end - statement.start < 500
+        )
+          continue;
+        const [entry] = statement.declarations;
+        if (
+          !entry?.init ||
+          entry.id.type !== "Identifier" ||
+          statement.declarations.length !== 1
+        )
+          continue;
+        const value = source.slice(entry.init.start, entry.init.end);
+        try {
+          JSON.parse(value);
+        } catch {
+          continue;
+        }
+        const tableId = id + "?font-table=" + entry.id.name;
+        tables.set(tableId, "export default " + value + ";");
+        result +=
+          source.slice(cursor, statement.start) +
+          "import " +
+          entry.id.name +
+          " from " +
+          JSON.stringify(tableId) +
+          ";";
+        cursor = statement.end;
+      }
+      return result + source.slice(cursor);
+    },
+    load(id: string) {
+      return tables.get(id);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), browserDependencyBoundary],
+  plugins: [
+    gridChunks(parseSync),
+    react(),
+    browserDependencyBoundary,
+    fontTables(),
+  ],
   resolve: {
     // React Flow also supports React 18; this React 19 host uses its built-in runtime.
     alias: [

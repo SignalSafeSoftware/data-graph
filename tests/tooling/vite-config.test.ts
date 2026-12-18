@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import postcss from "postcss";
 import type { Result } from "postcss";
 import type { Alias } from "vite";
-import config, { browserDependencyBoundary } from "../../vite.config.js";
+import config, {
+  browserDependencyBoundary,
+  fontTables,
+} from "../../vite.config.js";
 
 test("the browser graph rejects affected transitive tool modules before shipping", () => {
   assert.ok(config.plugins?.includes(browserDependencyBoundary));
@@ -109,4 +112,30 @@ test("malformed or empty import parameters remain available to normal CSS proces
     assert.equal(result.root.nodes.length, 1);
     assert.equal(result.root.first?.type, "atrule");
   }
+});
+
+test("font tables split only complete data literals from the PDF font engine", () => {
+  const plugin = fontTables();
+  const id = "/modules/@pdf-lib/fontkit/dist/fontkit.es.js";
+  const value = JSON.stringify(["字".repeat(520)]);
+  const before = "var marker = 1;\n";
+  const after =
+    "\nvar mapped = convert(" +
+    value +
+    ");var pair = " +
+    value +
+    ", second = 2;var [x] = " +
+    value +
+    ";var " +
+    "v".repeat(512) +
+    ";";
+  const source = before + "var glyphs = " + value + ";" + after;
+  assert.equal(plugin.transform(source, "other.js"), undefined);
+  const ref = id + "?font-table=glyphs";
+  assert.equal(
+    plugin.transform(source, id),
+    before + "import glyphs from " + JSON.stringify(ref) + ";" + after,
+  );
+  assert.equal(plugin.load(ref), "export default " + value + ";");
+  assert.equal(plugin.load(id), undefined);
 });
