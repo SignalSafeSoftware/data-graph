@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-FROM node:26-alpine AS base
+# Keep lifecycle checks effective until Trivy includes Alpine 3.25 metadata.
+FROM node:26-alpine3.24 AS base
 
 # Install just the runtime libraries and certificates, retaining Alpine's package metadata.
 FROM base AS runtime-files
