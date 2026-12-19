@@ -392,7 +392,7 @@ test("workspace applies a selected focused diagram with direct neighbors and per
     within(dialog).getByRole("button", { name: "Apply table selection" }),
   );
   await screen.findByText("Focused diagram: 1 selected tables.");
-  assert.equal(screen.queryByRole("dialog"), null);
+  await waitFor(() => assert.equal(screen.queryAllByRole("dialog").length, 0));
   await waitFor(
     () => {
       const saved = readLibrary(localStorage).workspaces.find(
