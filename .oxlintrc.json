@@ -66,6 +66,120 @@
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
-    "eslint/no-control-regex": "error"
-  }
+    "eslint/no-control-regex": "error",
+    "eslint/for-direction": "error",
+    "eslint/no-async-promise-executor": "error",
+    "eslint/no-case-declarations": "error",
+    "eslint/no-compare-neg-zero": "error",
+    "eslint/no-cond-assign": "error",
+    "eslint/no-constant-binary-expression": "error",
+    "eslint/no-constant-condition": "error",
+    "eslint/no-debugger": "error",
+    "eslint/no-delete-var": "error",
+    "eslint/no-dupe-else-if": "error",
+    "eslint/no-duplicate-case": "error",
+    "eslint/no-empty": "error",
+    "eslint/no-empty-character-class": "error",
+    "eslint/no-empty-pattern": "error",
+    "eslint/no-empty-static-block": "error",
+    "eslint/no-ex-assign": "error",
+    "eslint/no-extra-boolean-cast": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-global-assign": "error",
+    "eslint/no-invalid-regexp": "error",
+    "eslint/no-irregular-whitespace": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-misleading-character-class": "error",
+    "eslint/no-nonoctal-decimal-escape": "error",
+    "eslint/no-prototype-builtins": "error",
+    "eslint/no-regex-spaces": "error",
+    "eslint/no-self-assign": "error",
+    "eslint/no-shadow-restricted-names": "error",
+    "eslint/no-sparse-arrays": "error",
+    "eslint/no-unassigned-vars": "error",
+    "eslint/no-unexpected-multiline": "error",
+    "eslint/no-unsafe-finally": "error",
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-unused-labels": "error",
+    "eslint/no-useless-assignment": "error",
+    "eslint/no-useless-backreference": "error",
+    "eslint/no-useless-catch": "error",
+    "eslint/no-useless-escape": "error",
+    "eslint/preserve-caught-error": "error",
+    "eslint/require-yield": "error",
+    "eslint/use-isnan": "error",
+    "eslint/valid-typeof": "error"
+  },
+  "env": {
+    "builtin": true,
+    "browser": false,
+    "node": false
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{mjs,cjs,js}"],
+      "rules": {
+        "eslint/constructor-super": "error",
+        "eslint/getter-return": "error",
+        "eslint/no-class-assign": "error",
+        "eslint/no-const-assign": "error",
+        "eslint/no-dupe-class-members": "error",
+        "eslint/no-dupe-keys": "error",
+        "eslint/no-func-assign": "error",
+        "eslint/no-import-assign": "error",
+        "eslint/no-new-native-nonconstructor": "error",
+        "eslint/no-obj-calls": "error",
+        "eslint/no-redeclare": "error",
+        "eslint/no-setter-return": "error",
+        "eslint/no-this-before-super": "error",
+        "eslint/no-undef": "error",
+        "eslint/no-unreachable": "error",
+        "eslint/no-unsafe-negation": "error",
+        "eslint/no-with": "error",
+        "eslint/no-unused-private-class-members": "error"
+      }
+    },
+    {
+      "files": ["**/*.cjs"],
+      "env": {
+        "commonjs": true
+      }
+    },
+    {
+      "files": ["**/*.mjs"],
+      "globals": {
+        "process": "readonly",
+        "requestAnimationFrame": "readonly",
+        "getComputedStyle": "readonly",
+        "document": "readonly",
+        "window": "readonly",
+        "localStorage": "readonly",
+        "sessionStorage": "readonly",
+        "console": "readonly",
+        "fetch": "readonly",
+        "URL": "readonly",
+        "setTimeout": "readonly"
+      }
+    },
+    {
+      "files": ["web/**/*.{ts,tsx}"],
+      "plugins": ["react", "typescript"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        "react/static-components": "error",
+        "react/use-memo": "error",
+        "react/preserve-manual-memoization": "error",
+        "react/incompatible-library": "error",
+        "react/immutability": "error",
+        "react/globals": "error",
+        "react/refs": "error",
+        "react/set-state-in-effect": "error",
+        "react/error-boundaries": "error",
+        "react/purity": "error",
+        "react/set-state-in-render": "error",
+        "react/unsupported-syntax": "error"
+      }
+    }
+  ]
 }

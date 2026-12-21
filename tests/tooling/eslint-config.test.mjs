@@ -2,30 +2,50 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ESLint } from "eslint";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-test("the actual lint configuration preserves TypeScript safety, imports, unused bindings and owned tooling globals", async () => {
-  const eslint = new ESLint();
-  const directory = await mkdtemp(join(tmpdir(), "data-graph-lint-"));
+test("Oxlint enforces type safety, web-only hooks and tooling globals", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "data-graph-lint-"));
+  const lint = () =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(
+          new URL("../../node_modules/oxlint/bin/oxlint", import.meta.url),
+        ),
+        "--format=json",
+        "--deny-warnings",
+        "--report-unused-disable-directives",
+        ".",
+      ],
+      { cwd, encoding: "utf8" },
+    );
+  async function fixture(file, source) {
+    const path = join(cwd, file);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, source);
+  }
   try {
-    const filename = join(directory, "contract.tsx");
-    const command = [
-      fileURLToPath(
-        new URL("../../node_modules/oxlint/bin/oxlint", import.meta.url),
-      ),
-      "-c",
-      fileURLToPath(new URL("../../.oxlintrc.json", import.meta.url)),
-      "--format=json",
-      filename,
-    ];
-    await writeFile(
-      filename,
+    await copyFile(
+      new URL("../../.oxlintrc.json", import.meta.url),
+      join(cwd, ".oxlintrc.json"),
+    );
+    await fixture(
+      "contract.tsx",
       "import { Contract } from './owner'; export const value: Contract = document!; export const unsafe: any = 1; const unused = 1; const _unusedBinding = 1; export function argument(_unusedParameter: string) { return 1; } try {} catch (_unusedError) {}",
     );
-    const invalid = spawnSync(process.execPath, command, { encoding: "utf8" });
+    const conditional =
+      "import { useState } from 'react'; export function Component({ enabled }: { enabled: boolean }) { if (enabled) useState(0); return null; }";
+    await fixture("web/view.tsx", conditional);
+    await fixture("scripts/check.mjs", "console.log(missingGlobal);");
+    await fixture(
+      "web/memo.tsx",
+      "import { useMemo } from 'react'; export function Example({ x }) { return useMemo(() => ({ y: x.y }), [x?.y]); }",
+    );
+    const invalid = lint();
     assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
     const diagnostics = JSON.parse(invalid.stdout).diagnostics;
     const codes = diagnostics.map(({ code }) => code);
@@ -34,6 +54,9 @@ test("the actual lint configuration preserves TypeScript safety, imports, unused
       "typescript(no-explicit-any)",
       "typescript(consistent-type-imports)",
       "eslint(no-unused-vars)",
+      "react-hooks(rules-of-hooks)",
+      "react(preserve-manual-memoization)",
+      "eslint(no-undef)",
     ])
       assert.ok(codes.includes(code), code);
     for (const name of ["_unusedBinding", "_unusedParameter", "_unusedError"])
@@ -41,28 +64,46 @@ test("the actual lint configuration preserves TypeScript safety, imports, unused
         diagnostics.some(({ message }) => message.includes(name)),
         name,
       );
-    await writeFile(
-      filename,
+    await fixture(
+      "contract.tsx",
       "import type { Contract } from './owner'; export const value: Contract | null = null;",
     );
-    const valid = spawnSync(process.execPath, command, { encoding: "utf8" });
+    await fixture(
+      "web/view.tsx",
+      conditional.replace("if (enabled) useState(0)", "useState(enabled)"),
+    );
+    await fixture(
+      "web/memo.tsx",
+      "import { useMemo } from 'react'; export function Example({ x }) { return useMemo(() => ({ y: x.y }), [x.y]); }",
+    );
+    await fixture("tests/sample.tsx", conditional);
+    await fixture("scripts/check.mjs", "console.log(process.env.TERM);");
+    await fixture("scripts/check.cjs", "module.exports = 1;");
+    await fixture("dist/generated.js", "missingGlobal();");
+    const valid = lint();
     assert.equal(valid.status, 0, valid.stdout + valid.stderr);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await rm(cwd, { recursive: true, force: true });
   }
-  const [hooks] = await eslint.lintText(
-    "import { useState } from 'react'; export function Component({ enabled }: { enabled: boolean }) { if (enabled) useState(0); return null; }",
-    { filePath: "web/lint-contract.tsx" },
+});
+
+test("ESLint retains script checks and React compiler safeguards", async () => {
+  const eslint = new ESLint();
+  const [script] = await eslint.lintText(
+    "function sample(x, x) { return 010; }",
+    { filePath: "scripts/check.cjs" },
   );
-  assert.ok(
-    hooks.messages.some(
-      ({ ruleId }) => ruleId === "react-hooks/rules-of-hooks",
-    ),
-  );
-  const [tooling] = await eslint.lintText("console.log(process.env.TERM);", {
-    filePath: "scripts/lint-contract.mjs",
+  assert.deepEqual(script.messages.map(({ ruleId }) => ruleId).sort(), [
+    "no-dupe-args",
+    "no-octal",
+  ]);
+  const [ts] = await eslint.lintText("const x=010;", {
+    filePath: "shared/check.ts",
   });
-  assert.equal(tooling.errorCount, 0);
+  assert.equal(ts.fatalErrorCount, 1);
+  const { rules } = await eslint.calculateConfigForFile("web/view.tsx");
+  for (const name of ["config", "gating"])
+    assert.equal(rules["react-hooks/" + name][0], 2);
   assert.equal(await eslint.isPathIgnored("dist/generated.js"), true);
   assert.equal(await eslint.isPathIgnored("scripts/testCommands.mjs"), false);
 });

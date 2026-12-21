@@ -4,8 +4,12 @@ export const databaseAdapters = [
   { id: "postgresql", label: "PostgreSQL", defaultPort: 5432 },
   { id: "mysql", label: "MySQL / MariaDB", defaultPort: 3306 },
 ] as const;
-// eslint-disable-next-line no-control-regex -- Reject PostgreSQL startup-message NUL separators (CVE-2026-142201).
-const connectionIdentifierSchema = z.string().regex(/^[^\u0000]*$/u);
+// PostgreSQL uses NUL as a startup-message separator. Fastify needs the
+// equivalent JSON Schema pattern because Zod refinements aren't exported.
+const connectionIdentifierSchema = z
+  .string()
+  .refine((value) => !value.includes("\0"), "Identifiers cannot contain NUL")
+  .meta({ pattern: String.raw`^[^\u0000]*$` });
 export const loginSchema = z.strictObject({
   adapter: adapterSchema,
   host: z

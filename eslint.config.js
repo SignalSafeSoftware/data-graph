@@ -1,7 +1,8 @@
-import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import babelParser from "@babel/eslint-parser";
 import hooks from "eslint-plugin-react-hooks";
+
+// Keep strict module parsing and the checks without verified Oxlint parity.
 export default defineConfig(
   {
     ignores: [
@@ -13,7 +14,13 @@ export default defineConfig(
       ".scannerwork/**",
     ],
   },
-  js.configs.recommended,
+  {
+    files: ["**/*.{js,mjs,cjs}"],
+    rules: {
+      "no-octal": "error",
+      "no-dupe-args": "error",
+    },
+  },
   {
     files: ["**/*.{ts,tsx,mts,cts}"],
     languageOptions: {
@@ -27,57 +34,15 @@ export default defineConfig(
         },
       },
     },
-    rules: {
-      "constructor-super": "off",
-      "getter-return": "off",
-      "no-class-assign": "off",
-      "no-const-assign": "off",
-      "no-dupe-args": "off",
-      "no-dupe-class-members": "off",
-      "no-dupe-keys": "off",
-      "no-func-assign": "off",
-      "no-import-assign": "off",
-      "no-new-native-nonconstructor": "off",
-      "no-new-symbol": "off",
-      "no-obj-calls": "off",
-      "no-redeclare": "off",
-      "no-setter-return": "off",
-      "no-this-before-super": "off",
-      "no-undef": "off",
-      "no-unreachable": "off",
-      "no-unsafe-negation": "off",
-      "no-with": "off",
-    },
-  },
-  {
-    rules: {
-      "no-array-constructor": "off",
-      "no-unused-expressions": "off",
-      "no-unused-vars": "off",
-      "no-useless-constructor": "off",
-    },
+    // Oxlint misidentifies reads through other instances in TestResizeObserver.
+    rules: { "no-unused-private-class-members": "error" },
   },
   {
     files: ["web/**/*.ts", "web/**/*.tsx"],
     plugins: { "react-hooks": hooks },
-    rules: hooks.configs.recommended.rules,
-  },
-  {
-    files: ["**/*.mjs"],
-    languageOptions: {
-      globals: {
-        process: "readonly",
-        requestAnimationFrame: "readonly",
-        getComputedStyle: "readonly",
-        document: "readonly",
-        window: "readonly",
-        localStorage: "readonly",
-        sessionStorage: "readonly",
-        console: "readonly",
-        fetch: "readonly",
-        URL: "readonly",
-        setTimeout: "readonly",
-      },
+    rules: {
+      "react-hooks/config": "error",
+      "react-hooks/gating": "error",
     },
   },
 );
