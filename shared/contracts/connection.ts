@@ -9,7 +9,7 @@ export const databaseAdapters = [
 const connectionIdentifierSchema = z
   .string()
   .refine((value) => !value.includes("\0"), "Identifiers cannot contain NUL")
-  .meta({ pattern: "^[^\\u0000]*$" });
+  .meta({ pattern: String.raw`^[^\u0000]*$` });
 export const loginSchema = z.strictObject({
   adapter: adapterSchema,
   host: z
