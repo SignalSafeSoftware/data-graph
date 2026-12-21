@@ -2,7 +2,7 @@
 
 Node.js 24.15 or newer is required.
 
-Type checking and server emission use the TypeScript 7 compiler. ESLint 10 uses Babel 8’s supported TypeScript/JSX syntax parser and retains the existing JavaScript and React Hooks rules. Oxlint enforces the explicit former TypeScript strict rules and type-import policy; its unused-binding options preserve checks for underscore-prefixed names and caught errors. The combined lint command rejects warnings and unused disable directives. No TypeScript 6 compiler shim or unsupported parser peer override is installed.
+TypeScript 7 checks types and emits the server. Oxlint enforces the JavaScript and TypeScript rules, type imports, tooling globals and web-only React rules. It checks underscore-prefixed unused bindings and caught errors. ESLint retains strict module parsing, legacy octal and duplicate parameter checks, TypeScript private member checks and the React Compiler rules without verified Oxlint equivalents. The combined command rejects warnings and unused disable directives. Keep the remaining checks until the behavioral fixtures pass without ESLint.
 
 ```sh
 npm ci --ignore-scripts

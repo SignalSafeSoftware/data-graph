@@ -4,7 +4,7 @@ export const databaseAdapters = [
   { id: "postgresql", label: "PostgreSQL", defaultPort: 5432 },
   { id: "mysql", label: "MySQL / MariaDB", defaultPort: 3306 },
 ] as const;
-// eslint-disable-next-line no-control-regex -- Reject PostgreSQL startup-message NUL separators (CVE-2026-142201).
+// oxlint-disable-next-line no-control-regex -- Reject PostgreSQL startup-message NUL separators (CVE-2026-142201).
 const connectionIdentifierSchema = z.string().regex(/^[^\u0000]*$/u);
 export const loginSchema = z.strictObject({
   adapter: adapterSchema,
