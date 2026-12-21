@@ -117,6 +117,26 @@ jobs:
           inventory = coverage_inventory(Path.cwd(), Path('sonar-coverage.json'))
           print('Verified native reports for', len(inventory['eligibleFiles']), 'eligible sources')
           PYTHON
+      - name: Verify and install SonarScanner CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d "$RUNNER_TEMP/sonar.XXXXXXXX")"
+          export GNUPGHOME="$PWD"
+          release=8.5.0.16571-linux-x64
+          host=https://binaries.sonarsource.com
+          archive="$host/Distribution/sonar-scanner-cli/sonar-scanner-cli-$release.zip"
+          curl --proto '=https' --fail --fail-early --show-error --silent --location --retry 3 \
+            "$host/sonarsource-public.key" -o signer.asc \
+            "$archive" -o scanner.zip \
+            "$archive.asc" -o scanner.zip.asc
+          # Pin the exact SonarSource certificate and scanner before trusting either.
+          echo 'd2b620160090fba4fcf4d65476feecd130cc4eca8aca4e312deb6e6d09770179  signer.asc' | sha256sum --check -
+          echo '62a200079f5ed38682e59ce5fb507f75b7a3c8dd672cfaf647be15a2406422cd  scanner.zip' | sha256sum --check -
+          gpg --batch --dearmor -o signer.gpg signer.asc
+          gpgv --keyring "$PWD/signer.gpg" scanner.zip.asc scanner.zip
+          unzip -q scanner.zip
+          echo "$PWD/sonar-scanner-$release/bin" >> "$GITHUB_PATH"
       - name: Authenticate to SonarCloud
         id: sonar-auth
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1
@@ -124,11 +144,10 @@ jobs:
           project-key: SignalSafeSoftware_data-graph
           export-env: false
       - name: Analyze code and coverage
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
         env:
           SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
-        with:
-          args: -Dsonar.qualitygate.wait=true -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: sonar-scanner -Dsonar.qualitygate.wait=true -Dsonar.scm.revision="$REVISION"
       - name: Require exact-revision findings, dependency and coverage evidence
         env:
           SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
