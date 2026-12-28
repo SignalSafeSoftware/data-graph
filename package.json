@@ -34,7 +34,7 @@
   "dependencies": {
     "@dagrejs/dagre": "3.1.5",
     "@fastify/cookie": "11.1.6",
-    "@fastify/rate-limit": "11.3.0",
+    "@fastify/rate-limit": "11.3.1",
     "@fastify/static": "11.0.0",
     "@fontsource/noto-sans": "5.3.1",
     "@pdf-lib/fontkit": "1.1.1",
@@ -65,19 +65,19 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "jsdom": "31.3.0",
-    "monocart-coverage-reports": "3.3.2",
+    "monocart-coverage-reports": "3.3.3",
     "playwright": "1.66.1",
     "postcss": "8.5.35",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "@babel/core": "8.1.9",
     "@babel/eslint-parser": "8.1.8",
-    "oxlint": "1.98.0"
+    "oxlint": "1.99.0"
   }
 }
