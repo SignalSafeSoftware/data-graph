@@ -135,11 +135,12 @@ export function diagramSvg(scene: DiagramScene): string {
         `<polyline points="${points}" fill="none" stroke="#667788" stroke-width="1.5"/>`,
       );
     }
-    const label = edge.data?.label;
-    if (label)
+    const data = edge.data;
+    if (data?.label) {
+      const label = data.label;
       parts.push(
         `<rect x="${label.x - label.width / 2}" y="${label.y - label.height / 2}" width="${label.width}" height="${label.height}" fill="white" stroke="#d5dde3"/><text text-anchor="middle" font-size="9">${labelLines(
-          edge.data?.foreignKey.name ?? "",
+          data.foreignKey.name,
           label.width - 12,
         )
           .map(
@@ -148,6 +149,7 @@ export function diagramSvg(scene: DiagramScene): string {
           )
           .join("")}</text>`,
       );
+    }
   }
   for (const node of scene.nodes.filter((item) => !item.hidden)) {
     const { x, y } = node.position,
@@ -213,8 +215,9 @@ function drawPdfRelationships(
     }
   }
   for (const edge of scene.edges) {
-    const label = edge.data?.label;
-    if (!label) continue;
+    const data = edge.data;
+    if (!data?.label) continue;
+    const label = data.label;
     page.drawRectangle({
       x: px(label.x - label.width / 2),
       y: py(label.y + label.height / 2),
@@ -222,14 +225,13 @@ function drawPdfRelationships(
       height: label.height * scale,
       color: rgb(1, 1, 1),
     });
-    labelLines(edge.data?.foreignKey.name ?? "", label.width - 12).forEach(
-      (line, index) =>
-        page.drawText(safe(line), {
-          x: px(label.x - label.width / 2 + 6),
-          y: py(label.y - label.height / 2 + 12 + index * 12),
-          size: 7,
-          font,
-        }),
+    labelLines(data.foreignKey.name, label.width - 12).forEach((line, index) =>
+      page.drawText(safe(line), {
+        x: px(label.x - label.width / 2 + 6),
+        y: py(label.y - label.height / 2 + 12 + index * 12),
+        size: 7,
+        font,
+      }),
     );
   }
 }
@@ -302,11 +304,11 @@ export async function diagramPdf(
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const font = await doc.embedFont(fontBytes, { subset: true });
-  const chars = new Set(font.getCharacterSet());
+  const chars = new Set(
+    font.getCharacterSet().map((code) => String.fromCodePoint(code)),
+  );
   const safe = (text: string) => {
-    if (
-      [...text].some((character) => !chars.has(character.codePointAt(0) ?? 0))
-    )
+    if ([...text].some((character) => !chars.has(character)))
       throw new Error(
         "This PDF font does not support one or more characters. Export SVG to preserve the complete text.",
       );

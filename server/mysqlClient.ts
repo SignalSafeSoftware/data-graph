@@ -35,11 +35,12 @@ export class MysqlClient implements DatabaseClient {
   }
   async query(sql: string, values: unknown[] = []) {
     if (!this.connection) throw new Error("Connection is closed");
-    const [result, fields] = await this.connection.query({
-      sql,
-      values,
-      timeout: 15000,
-    });
+    const options = { sql, values, timeout: 15000 };
+    // Bind data through the binary protocol, independent of SQL string-escape modes.
+    // Unparameterized metadata and console statements retain text-protocol support.
+    const [result, fields] = values.length
+      ? await this.connection.execute(options)
+      : await this.connection.query(options);
     return {
       rows: Array.isArray(result) ? rowsSchema.parse(result) : [],
       fields: fields?.map((field) => ({ name: field.name })) ?? [],

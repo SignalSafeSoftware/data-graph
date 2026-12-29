@@ -112,6 +112,17 @@ test("MySQL/MariaDB metadata, capability boundaries, authentication, comparison 
         "GRANT SELECT ON database_graph_test.account_names TO PUBLIC",
       );
     await probe.connect();
+    const boundText = "quoted ' value \\ and ?";
+    assert.deepEqual(
+      (await probe.query("SELECT ? AS value", [boundText])).rows,
+      [{ value: boundText }],
+    );
+    await probe.query("SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'");
+    assert.deepEqual(
+      (await probe.query("SELECT ? AS value", [boundText])).rows,
+      [{ value: boundText }],
+    );
+    await probe.query("SET SESSION sql_mode = DEFAULT");
     const connection = await mysqlAdapter.readConnection(probe, login);
     assert.equal(connection.username, login.username);
     const graph = await mysqlAdapter.readGraph(probe, connection);

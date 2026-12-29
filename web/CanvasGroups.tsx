@@ -19,8 +19,7 @@ export function CanvasGroups({
   const captionHeight = groupCaption("", zoom).height * zoom;
   const captionClearance = groupCaption("", zoom).clearance * zoom;
   const headings: { x: number; y: number; width: number }[] = [];
-  const offsets = new Map<string, number>();
-  for (const group of groups) {
+  const positioned = groups.map((group) => {
     const width = groupCaption(group.label, zoom).width * zoom;
     let shift = 0;
     const x = group.x * zoom,
@@ -36,11 +35,11 @@ export function CanvasGroups({
     )
       shift += captionClearance;
     headings.push({ x, y: y - shift, width });
-    offsets.set(group.key, shift);
-  }
+    return { group, shift };
+  });
   return (
     <ViewportPortal>
-      {groups.map((group) => (
+      {positioned.map(({ group, shift }) => (
         <fieldset
           key={group.key}
           aria-label={`${group.label} ${noun === "tables" ? "table" : noun} group`}
@@ -59,8 +58,7 @@ export function CanvasGroups({
           <header
             className="canvas-group-header nodrag nopan"
             style={{
-              top:
-                -Math.max(2, 1.5 / zoom) - (offsets.get(group.key) ?? 0) / zoom,
+              top: -Math.max(2, 1.5 / zoom) - shift / zoom,
               left: -Math.max(2, 1.5 / zoom),
               transform: `translateY(-100%) scale(${headingScale})`,
               transformOrigin: "bottom left",

@@ -123,7 +123,7 @@ export function MysqlPermissionAnalysis({
     : [...MYSQL_OBJECT_PRIVILEGES];
   const chosenPrivilege = privileges.includes(privilege)
     ? privilege
-    : (privileges[0] ?? "SELECT");
+    : MYSQL_OBJECT_PRIVILEGES[0];
   const result = analyzeMysqlPermission(
     access,
     roleId,

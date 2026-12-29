@@ -16,7 +16,7 @@ import type {
   WorkspaceState,
   TreeState,
 } from "./workspaces.js";
-import { pushHistory, stepHistory } from "./history.js";
+import { historySelection, pushHistory, stepHistory } from "./history.js";
 import type { NavigationHistory } from "./history.js";
 import { focusTableIds, relationKey, selectionLabel } from "./catalog.js";
 import { ExplorerTools, TOOL_NAMES } from "./ExplorerTools.js";
@@ -254,7 +254,7 @@ function Workspace({
     index: 0,
   });
   const selection = useMemo<Selection>(
-    () => history.entries[history.index] ?? { kind: "database" },
+    () => historySelection(history),
     [history],
   );
   const setSelection = useCallback(
@@ -262,9 +262,7 @@ function Workspace({
       setHistory((current) =>
         pushHistory(
           current,
-          typeof next === "function"
-            ? next(current.entries[current.index] ?? { kind: "database" })
-            : next,
+          typeof next === "function" ? next(historySelection(current)) : next,
         ),
       ),
     [],
@@ -1105,10 +1103,8 @@ function Workspace({
                 return opened ? `Close ${opened.label} table` : undefined;
               }}
               onClose={(id) => {
-                const opened = openTableByTab.get(id);
-                if (!opened) return;
                 setOpenedTables((current) =>
-                  current.filter((entry) => entry.id !== opened.id),
+                  current.filter((entry) => "table:" + entry.id !== id),
                 );
                 if (tab === id) setTab("Canvas");
               }}

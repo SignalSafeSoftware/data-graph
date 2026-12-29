@@ -225,12 +225,13 @@ function traceRoute(
   return points.reverse();
 }
 function recordCongestion(points: Point[], congestion: Map<string, number>) {
-  for (let index = 1; index < points.length; index++) {
-    const a = points[index - 1],
-      b = points[index];
-    if (!a || !b) continue;
-    for (const key of segmentCells(a, b))
-      congestion.set(key, (congestion.get(key) ?? 0) + 1);
+  let previous: Point | undefined;
+  for (const point of points) {
+    if (previous) {
+      for (const key of segmentCells(previous, point))
+        congestion.set(key, (congestion.get(key) ?? 0) + 1);
+    }
+    previous = point;
   }
 }
 function simplifyRoute(points: Point[]): Point[] {

@@ -8,7 +8,7 @@ import { packCanvasGroups } from "./canvasPacking.js";
 import { filterAccess } from "./access.js";
 import { orthogonalRoute, routeLabel, routingPort } from "./routing.js";
 import type { Point, Obstacle, RouteLabel } from "./routing.js";
-import { tableGroups } from "./grouping.js";
+import { namedGroups, tableGroups } from "./grouping.js";
 import type { Grouping, TableGroup } from "./grouping.js";
 import dagre from "@dagrejs/dagre";
 import { MarkerType } from "@xyflow/react";
@@ -261,7 +261,7 @@ export function createNodes(
     return tables.map((table) => ({
       id: table.id,
       type: "table",
-      position: packed.positions.get(table.id) ?? { x: 0, y: 0 },
+      position: { x: 0, y: 0, ...packed.positions.get(table.id) },
       width: TABLE_WIDTH,
       data: {
         table,
@@ -324,16 +324,24 @@ export function reflowGroups(
   if (!grouping.enabled || nodes.length === 0) return nodes;
   const axis = orientation === "rows" ? "y" : "x";
   let cursor = Math.min(...nodes.map((node) => node.position[axis]));
-  const shifts = new Map<string, number>();
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  for (const group of tableGroups(
-    nodes.map((node) => node.data.table),
+  const result = nodes.map((node) => ({
+    ...node,
+    position: { ...node.position },
+    data: {
+      ...node.data,
+      layoutKey: JSON.stringify([
+        node.data.layoutKey,
+        [...hiddenGroups].sort(compareGraphKeys),
+      ]),
+    },
+  }));
+  for (const group of namedGroups(
+    result,
     grouping,
+    (node) => node.data.table.name,
+    "Tables",
   )) {
-    const members = group.tables.flatMap((table) => {
-      const node = byId.get(table.id);
-      return node ? [node] : [];
-    });
+    const members = group.items;
     const start = Math.min(...members.map((node) => node.position[axis]));
     const extent =
       Math.max(
@@ -343,25 +351,12 @@ export function reflowGroups(
             (axis === "y" ? tableHeight(node.data.table) : TABLE_WIDTH),
         ),
       ) - start;
-    for (const node of members) shifts.set(node.id, cursor - start);
+    for (const node of members) node.position[axis] += cursor - start;
     const collapsedExtent = axis === "y" ? 0 : TABLE_WIDTH;
     cursor +=
       (hiddenGroups.has(group.key) ? collapsedExtent : extent) + GROUP_GAP;
   }
-  return nodes.map((node) => ({
-    ...node,
-    position: {
-      ...node.position,
-      [axis]: node.position[axis] + (shifts.get(node.id) ?? 0),
-    },
-    data: {
-      ...node.data,
-      layoutKey: JSON.stringify([
-        node.data.layoutKey,
-        [...hiddenGroups].sort(compareGraphKeys),
-      ]),
-    },
-  }));
+  return result;
 }
 export type Relationship = Edge<
   { foreignKey: ForeignKey; route?: Point[]; label?: RouteLabel },
@@ -524,15 +519,13 @@ export function groupBounds(
   hiddenGroups: ReadonlySet<string>,
 ): GroupBounds[] {
   if (!grouping.enabled) return [];
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  return tableGroups(
-    nodes.map((node) => node.data.table),
+  return namedGroups(
+    nodes,
     grouping,
+    (node) => node.data.table.name,
+    "Tables",
   ).map((group) => {
-    const members = group.tables.flatMap((table) => {
-      const node = byId.get(table.id);
-      return node ? [node] : [];
-    });
+    const members = group.items;
     const bounds = paddedGroupBounds(
       members.map((node) => ({
         ...node.position,

@@ -408,3 +408,30 @@ test("MySQL partial-revoke metadata accepts JSON text returned by drivers withou
     },
   ]);
 });
+
+test("MySQL applicable mandatory roles are registered as roles even without visible global role rows", async () => {
+  const result = await readMysqlAccess(
+    client(async (sql) => ({
+      rows: sql.includes("information_schema.APPLICABLE_ROLES")
+        ? [
+            {
+              user: "audit_reader",
+              host: "%",
+              mandatory: "YES",
+              isDefault: "NO",
+            },
+          ]
+        : mysqlAccessQuery(sql),
+    })),
+    [],
+    "example",
+    false,
+    "8.4",
+  );
+  const roleId = JSON.stringify(["audit_reader", "%"]);
+  assert.deepEqual(result.mysqlAnalysis?.mandatoryRoleIds, [roleId]);
+  const role = result.roles.find((item) => item.id === roleId);
+  assert.ok(role);
+  assert.equal(role.name, "'audit_reader'@'%'");
+  assert.equal(role.isRole, true);
+});
